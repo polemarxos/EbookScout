@@ -81,15 +81,19 @@ Public Class ProwlarrClient
     ''' <summary>Everything that Prowlarr's indexers have for this book, the best first. It stops at the first question that brings a sure answer.</summary>
     Public Async Function SearchAsync(b As Book, wish As BookWish, ct As CancellationToken) As Task(Of List(Of Release))
         Dim all As New Dictionary(Of String, Release)
-        For Each q In BookMatcher.Queries(b)
+        Dim greek = wish.Language = "el" OrElse TextTools.HasGreek(b.Title), foreign = If(b.Original = "", "", TextTools.Normalize(BookMatcher.Main(b.Original)))
+        For Each q In BookMatcher.Queries(b, wish.Language = "el")
             ' 7000 is every kind of book. Many indexers put books somewhere else, so the last question is about all kinds.
             Dim path = $"/api/v1/search?query={Uri.EscapeDataString(q.Text)}&type=search{If(q.AnyKind, "", "&categories=7000")}&limit=100&offset=0"
             For Each r In ParseReleases(Await SendAsync(HttpMethod.Get, path, Nothing, ct).ConfigureAwait(False))
                 If r.Protocol <> "torrent" OrElse BookMatcher.IsOther(r.Title, r.Size, q.AnyKind) Then Continue For
                 r.Match = BookMatcher.Score(b, r.Title)
+                BookMatcher.ReadLanguage(b, r)
                 all(r.IndexerId & "|" & r.Guid) = r
             Next
-            If all.Values.Any(Function(r) r.Match = 2 AndAlso r.Seeders > 0) Then Exit For
+            ' Who wants it in Greek is not served by the first English one: the questions with the Greek title are all asked.
+            Dim enough = Not greek OrElse (foreign <> "" AndAlso TextTools.Normalize(q.Text).StartsWith(foreign, StringComparison.Ordinal)) OrElse (foreign = "" AndAlso Not TextTools.HasGreek(b.Title) AndAlso Not q.Text.EndsWith(" greek", StringComparison.Ordinal))
+            If all.Values.Any(Function(r) r.Match = 2 AndAlso r.Seeders > 0 AndAlso (enough OrElse r.Language = "el")) Then Exit For
         Next
         Return all.Values.OrderByDescending(Function(r) BookMatcher.Rank(r, wish)).ToList()
     End Function

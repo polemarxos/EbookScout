@@ -31,6 +31,8 @@ Public Class DownloadItem
     Public Property ErrorCode As String = ""
     Public Property ErrorText As String = ""
     Public Property File As String = ""
+    ''' <summary>What is written in the finished book: "el", "en", "other", "?" = can't be told, "" = not looked at yet.</summary>
+    Public Property Language As String = ""
     Public Property Size As Long
     Public Property Have As Long
     <JsonIgnore> Public Property Speed As Long
@@ -208,6 +210,7 @@ Public Class DownloadManager
         Select Case j.State
             Case "done"
                 d.State = DownloadState.Done : d.File = j.File
+                Await LookAsync(d)
                 Await NetEngine.DropAsync(d.Id, "")
                 If File.Exists(TorrentFile(d)) Then File.Delete(TorrentFile(d))
                 RaiseEvent Changed()
@@ -231,6 +234,17 @@ Public Class DownloadManager
                 Dim s = If(j.State = "loading", DownloadState.Loading, DownloadState.Finding)
                 If d.State <> s Then d.State = s : RaiseEvent Changed()
         End Select
+    End Function
+
+    Private Shared Async Function LookAsync(d As DownloadItem) As Task
+        d.Language = Await Task.Run(Function() BookLanguage.OfFile(d.File))
+    End Function
+
+    ''' <summary>Books that came before the app looked at their language.</summary>
+    Public Async Function LookAtOldAsync() As Task
+        For Each d In Items.Where(Function(x) x.State = DownloadState.Done AndAlso x.Language = "" AndAlso File.Exists(x.File)).ToArray()
+            Await LookAsync(d)
+        Next
     End Function
 
     Private Shared Sub HideParts(d As DownloadItem)

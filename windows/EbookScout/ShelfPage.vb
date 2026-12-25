@@ -45,9 +45,14 @@ Public Class ShelfPage
             Case DownloadState.Choosing : Return L("Many books in this torrent. Choose which one.", "Πολλά βιβλία σε αυτό το torrent. Διάλεξε ποιο.")
             Case DownloadState.Paused : Return L("Paused", "Σε παύση") & If(d.Percent > 0, $" · {d.Percent}%", "")
             Case DownloadState.Failed : Return Ui.Explain(New NetException(d.ErrorCode, d.ErrorText))
-            Case DownloadState.Done : Return L("Ready", "Έτοιμο") & If(d.Format = "", "", " · " & d.Format)
+            Case DownloadState.Done : Return L("Ready", "Έτοιμο") & If(d.Format = "", "", " · " & d.Format) & If(Ui.LanguageText(d.Language) = "", "", " · " & Ui.LanguageText(d.Language))
         End Select
         Return $"{d.Percent}% · " & If(d.Speed > 0, TextTools.FormatSize(d.Speed) & "/s", L("no data right now", "χωρίς δεδομένα τώρα")) & " · " & d.Peers & L(" peers", " συνδέσεις")
+    End Function
+
+    ''' <summary>It was opened by its Greek title, and what came is in another language.</summary>
+    Public Shared Function IsForeign(d As DownloadItem) As Boolean
+        Return TextTools.HasGreek(d.Book.Title) AndAlso (d.Language = "en" OrElse d.Language = "other")
     End Function
 
     Public Sub Fill()
@@ -171,7 +176,7 @@ Public Class ShelfList
                 Look.Fill(g, b, b.Height \ 2, If(d.State = DownloadState.Paused, Ui.Dim2, Ui.Main))
             End If
             TextRenderer.DrawText(g, ShelfPage.StateText(d), Font, New Rectangle(x, r.Y + Look.Px(Me, 68), w, Look.Px(Me, 22)),
-                If(d.State = DownloadState.Done, Ui.Good, If(d.State = DownloadState.Failed, Ui.Bad, If(d.State = DownloadState.Choosing, Ui.Tan, If(d.State = DownloadState.Loading, Ui.Fore, Ui.Dim2)))), one)
+                If(d.State = DownloadState.Done, If(ShelfPage.IsForeign(d), Ui.Tan, Ui.Good), If(d.State = DownloadState.Failed, Ui.Bad, If(d.State = DownloadState.Choosing, Ui.Tan, If(d.State = DownloadState.Loading, Ui.Fore, Ui.Dim2)))), one)
         Next
     End Sub
 

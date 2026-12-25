@@ -67,6 +67,58 @@ Public Class BookTests
         Assert.Equal(language, BookMatcher.LanguageOf(title))
     End Sub
 
+    <Theory>
+    <InlineData("Bram Stoker - Dracula epub", "en", True)>
+    <InlineData("Bram Stoker - Dracula [ENG] epub", "en", False)>
+    <InlineData("Bram Stoker - Δράκουλας", "el", False)>
+    <InlineData("Stoker - Drakoulas epub", "el", True)>
+    <InlineData("Bram Stoker - Dracula (Greek)", "el", False)>
+    <InlineData("Bram Stoker - Dracula (German)", "other", False)>
+    <InlineData("Bram Stoker Complete Works epub", "", False)>
+    Public Sub TellsTheLanguageOfARelease(name As String, language As String, guessed As Boolean)
+        Dim x = B("Δράκουλας", "Bram Stoker", "Dracula"), r As New Release With {.Title = name}
+        r.Match = BookMatcher.Score(x, name)
+        BookMatcher.ReadLanguage(x, r)
+        Assert.Equal((language, guessed), (r.Language, r.LanguageGuessed))
+    End Sub
+
+    <Fact>
+    Public Sub AsksForGreekReleasesToo()
+        Dim q = BookMatcher.Queries(B("Dracula", "Bram Stoker"), True)
+        Assert.Equal("Dracula greek", q(0).Text)
+        Assert.Equal(("Dracula stoker", True), q.Last())
+        Assert.DoesNotContain(BookMatcher.Queries(B("Dracula", "Bram Stoker")), Function(y) y.Text.EndsWith("greek"))
+    End Sub
+
+    <Fact>
+    Public Sub ReadsTheLanguageInsideTheBook()
+        Dim en = String.Join(" ", Enumerable.Repeat("The count was at the door of the castle and his guest looked at the snow.", 40))
+        Dim el = String.Join(" ", Enumerable.Repeat("Ο κόμης στεκόταν στην πόρτα του κάστρου και κοιτούσε το χιόνι που έπεφτε.", 40))
+        Dim fr = String.Join(" ", Enumerable.Repeat("Le comte se tenait devant la porte du château et regardait la neige.", 40))
+        Assert.Equal({"en", "el", "other", "?"}, {en, "<p lang='en'>" & el & "</p>", fr, "abc"}.Select(AddressOf BookLanguage.OfText))
+        Dim root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))
+        Directory.CreateDirectory(root)
+        Dim epub = Path.Combine(root, "a.epub")
+        Using z = ZipFile.Open(epub, ZipArchiveMode.Create)
+            For Each x In {("title.xhtml", "Published in English by the example press"), ("one.xhtml", "<html><body><p>" & el & "</p></body></html>")}
+                Using w As New StreamWriter(z.CreateEntry("OEBPS/" & x.Item1).Open())
+                    w.Write(x.Item2)
+                End Using
+            Next
+        End Using
+        Assert.Equal("el", BookLanguage.OfFile(epub))
+        Dim mobi(400) As Byte
+        mobi(81) = 100 : mobi(100 + &H5C + 3) = 8
+        File.WriteAllBytes(Path.Combine(root, "a.mobi"), mobi)
+        Assert.Equal("el", BookLanguage.OfFile(Path.Combine(root, "a.mobi")))
+        File.WriteAllText(Path.Combine(root, "a.pdf"), "%PDF-1.7 /Lang (en-GB)")
+        File.WriteAllText(Path.Combine(root, "b.pdf"), "%PDF-1.7")
+        Assert.Equal({"en", "?"}, {"a.pdf", "b.pdf"}.Select(Function(x) BookLanguage.OfFile(Path.Combine(root, x))))
+        File.WriteAllText(Path.Combine(root, "broken.epub"), "PK")
+        Assert.Equal("?", BookLanguage.OfFile(Path.Combine(root, "broken.epub")))
+        Directory.Delete(root, True)
+    End Sub
+
     <Fact>
     Public Sub FilmsAndAudiobooksAreLeftOut()
         Assert.True(BookMatcher.IsOther("Dracula 1931 1080p BluRay x264", 8000000000, True))

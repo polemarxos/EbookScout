@@ -19,6 +19,7 @@
 - **Κατάλογος** ανά κατηγορία και αναζήτηση με τίτλο ή συγγραφέα, από το [Open Library](https://openlibrary.org).
 - **Αναζήτηση στους indexers** μόνη της, μόλις ανοίξεις ένα βιβλίο. Καταλαβαίνει ελληνικά, λατινικά και greeklish. Αν ο κατάλογος δεν ξέρει το βιβλίο, ψάχνει ακριβώς αυτό που έγραψες.
 - **Πρώτα η γλώσσα και η μορφή που προτιμάς.**
+- **Η γλώσσα φαίνεται** πριν τη λήψη, και μετά ελέγχεται μέσα στο ίδιο το βιβλίο.
 - **Μόνο το βιβλίο που ζήτησες,** ακόμα και από torrent με εκατοντάδες. Αν δεν είναι σίγουρο ποιο είναι, σε ρωτά.
 - **Μόνο βιβλία:** EPUB, PDF, MOBI, AZW3, FB2, TXT, RTF, DJVU, CBZ, CBR. Ελέγχεται και το περιεχόμενο, όχι μόνο η κατάληξη.
 - **Δικό του Prowlarr,** που κατεβαίνει και στήνεται μόνο του. Δεν ενοχλεί άλλο Prowlarr στον ίδιο υπολογιστή.
@@ -37,6 +38,7 @@ You find a book, and EbookScout looks for it on the indexers of your own [Prowla
 - **Catalogue** by shelf, and search by title or writer, from [Open Library](https://openlibrary.org).
 - **Searches your indexers by itself** when you open a book, in Greek, Latin letters and Greek written with Latin letters. If the catalogue does not know the book, it looks for exactly what you typed.
 - **The language and format you like come first.**
+- **The language is shown** before the download, and checked inside the book itself afterwards.
 - **Only the book you asked for,** even from a torrent with hundreds. When it is not sure which one it is, it asks.
 - **Only books:** EPUB, PDF, MOBI, AZW3, FB2, TXT, RTF, DJVU, CBZ, CBR. The content is checked too, not only the file name.
 - **Its own Prowlarr,** downloaded and set up by itself. It leaves any other Prowlarr on the computer alone.

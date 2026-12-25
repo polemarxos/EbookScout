@@ -26,12 +26,19 @@ Public Class Release
         End Get
     End Property
 
-    ''' <summary>"el", "en", "other", or "" when the name does not say.</summary>
-    Public ReadOnly Property Language As String
+    ''' <summary>"el", "en", "other", or "" when there is no sign of it.</summary>
+    Public Property Language As String
         Get
-            Return BookMatcher.LanguageOf(Title)
+            Return If(_language, BookMatcher.LanguageOf(Title))
         End Get
+        Set(value As String)
+            _language = value
+        End Set
     End Property
+    Private _language As String
+
+    ''' <summary>The name does not say the language. It follows from which title of the book it uses.</summary>
+    Public Property LanguageGuessed As Boolean
 
     Public ReadOnly Property IsPack As Boolean
         Get
@@ -66,6 +73,20 @@ Public Module BookMatcher
         Return If(ReEnglish.IsMatch(t), "en", "")
     End Function
 
+    ''' <summary>A release that uses the Greek title is Greek, also in Latin letters. One that uses the foreign title is most likely not.</summary>
+    Public Sub ReadLanguage(b As Book, r As Release)
+        Dim said = LanguageOf(r.Title)
+        r.Language = said : r.LanguageGuessed = False
+        If said <> "" OrElse r.Match = 0 OrElse r.IsPack Then Return
+        Dim greek = {b.Title, b.Original}.FirstOrDefault(Function(x) TextTools.HasGreek(x)), foreign = {b.Title, b.Original}.FirstOrDefault(Function(x) Not String.IsNullOrWhiteSpace(x) AndAlso Not TextTools.HasGreek(x))
+        Dim bare = Function(t As String) New Book With {.Title = t, .Authors = b.Authors}
+        If foreign IsNot Nothing AndAlso Score(bare(foreign), r.Title) > 0 Then
+            If b.Id <> "" Then r.Language = "en" : r.LanguageGuessed = True
+        ElseIf greek IsNot Nothing Then
+            r.Language = "el" : r.LanguageGuessed = True
+        End If
+    End Sub
+
     Public Function IsPack(title As String) As Boolean
         Return RePack.IsMatch(TextTools.Normalize(title))
     End Function
@@ -94,16 +115,18 @@ Public Module BookMatcher
     End Function
 
     ''' <summary>The questions for the indexers, in order, until one brings a sure answer.</summary>
-    Public Function Queries(b As Book) As List(Of (Text As String, AnyKind As Boolean))
+    Public Function Queries(b As Book, Optional greek As Boolean = False) As List(Of (Text As String, AnyKind As Boolean))
         Dim q As New List(Of (Text As String, AnyKind As Boolean))
         Dim family1 = Family(b.Author)
+        ' The Greek title is not known, but many releases say their language.
+        If greek AndAlso Not TextTools.HasGreek(b.Title) Then q.Add((Regex.Replace(Main(b.Title), "[^\p{L}\p{N}' ]+", " ").Trim() & " greek", False))
         For Each t In {b.Title, b.Original}.Where(Function(x) Not String.IsNullOrWhiteSpace(x)).Select(AddressOf Main).Distinct()
             Dim plain = Regex.Replace(t, "[^\p{L}\p{N}' ]+", " ").Trim()
             q.Add(((plain & " " & family1).Trim(), False))
             If TextTools.HasGreek(plain) Then q.Add((TextTools.ToLatin(plain & " " & family1).Trim(), False))
             If family1 <> "" Then q.Add((plain, False))
         Next
-        If q.Count > 0 Then q.Add((q(0).Text, True))
+        If q.Count > 0 Then q.Add((q(If(q(0).Text.EndsWith(" greek", StringComparison.Ordinal) AndAlso q.Count > 1, 1, 0)).Text, True))
         Return q.Select(Function(x) (Regex.Replace(x.Text, "\s+", " "), x.AnyKind)).Where(Function(x) x.Item1 <> "").Distinct().ToList()
     End Function
 

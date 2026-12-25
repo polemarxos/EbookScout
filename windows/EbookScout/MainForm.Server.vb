@@ -28,6 +28,8 @@ Partial Public Class MainForm
         If _closing Then Return
         ' With a chosen network nothing is asked before it is up.
         If wall Is Nothing Then wall = LoadWallAsync(True)
+        Await _down.LookAtOldAsync()
+        If _closing Then Return
         DownTimer.Start()
         Await ServerAsync()
         If _closing Then Return

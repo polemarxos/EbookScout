@@ -10,7 +10,7 @@ Partial Public Class MainForm
     Private ReadOnly head As New BookHead()
     Private ReadOnly gRes As DataGridView = Ui.Grid()
     Private ReadOnly tFind As TextBox = Ui.Txt(300)
-    Private ReadOnly lPage As Label = Ui.Lbl("", size:=17, bold:=True), lWall As Label = Ui.Lbl("", Ui.Dim2, 11), lEmpty As Label = Ui.Lbl("", Ui.Dim2, 10.5F), lStatus As Label = Ui.Lbl("", Ui.Dim2)
+    Private ReadOnly lPage As Label = Ui.Lbl("", size:=17, bold:=True), lWall As Label = Ui.Lbl("", Ui.Dim2, 11), lEmpty As Label = Ui.Lbl("", Ui.Dim2, 10.5F), lStatus As Label = Ui.Lbl("", Ui.Dim2), lNote As Label = Ui.Lbl("", Ui.Tan)
     Private ReadOnly cShelf, cLang As ComboBox
     Private ReadOnly bBooks, bMine, bGuide, bNet, bSettings As NavButton
     Private ReadOnly bGet, bWeb, bClose, bDirect As Button
@@ -86,8 +86,8 @@ Partial Public Class MainForm
 
         ' the page of a book
         Ui.Col(gRes, L("Release", "Έκδοση"), 100) : Ui.Col(gRes, L("Format", "Μορφή"), 0) : Ui.Col(gRes, L("Language", "Γλώσσα"), 0) : Ui.Col(gRes, L("Size", "Μέγεθος"), 0, True) : Ui.Col(gRes, "Seeds", 0, True) : Ui.Col(gRes, "Indexer", 0)
-        pBook = New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 3, .Padding = New Padding(8, 14, 16, 0), .Margin = New Padding(0), .Visible = False}
-        For Each r In {SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize}
+        pBook = New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 4, .Padding = New Padding(8, 14, 16, 0), .Margin = New Padding(0), .Visible = False}
+        For Each r In {SizeType.AutoSize, SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize}
             pBook.RowStyles.Add(New RowStyle(r, 100))
         Next
         head.Controls.Add(bClose)
@@ -95,7 +95,9 @@ Partial Public Class MainForm
         Dim host2 As New Panel With {.Dock = DockStyle.Fill, .Margin = New Padding(0, 0, 0, 10), .BackColor = Ui.Panel}
         lEmpty.AutoSize = False : lEmpty.Dock = DockStyle.Fill : lEmpty.TextAlign = ContentAlignment.MiddleCenter : lEmpty.BackColor = Ui.Panel : lEmpty.Padding = New Padding(30)
         host2.Controls.Add(lEmpty) : host2.Controls.Add(gRes)
-        pBook.Controls.Add(head, 0, 0) : pBook.Controls.Add(host2, 0, 1) : pBook.Controls.Add(Ui.Flow(bGet, bWeb), 0, 2)
+        pBook.Controls.Add(head, 0, 0) : pBook.Controls.Add(lNote, 0, 1) : pBook.Controls.Add(host2, 0, 2) : pBook.Controls.Add(Ui.Flow(bGet, bWeb), 0, 3)
+        lNote.Text = L("No Greek release was found on your indexers. These are most likely in another language.", "Δεν βρέθηκε ελληνική έκδοση στους indexers σου. Αυτές είναι μάλλον σε άλλη γλώσσα.")
+        lNote.Visible = False : AddHandler pBook.Resize, Sub() lNote.MaximumSize = New Size(Math.Max(100, pBook.Width - Look.Px(Me, 30)), 0)
 
         body = New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 2, .RowCount = 1, .Margin = New Padding(0)}
         body.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100)) : body.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 0))
@@ -281,12 +283,16 @@ Partial Public Class MainForm
         Dim all As List(Of Release) = Nothing, have = _found.TryGetValue(_book.Key(), all)
         If have Then
             For Each r In all.Where(Function(x) x.Match > 0)
-                Dim row = gRes.Rows(gRes.Rows.Add(r.Title & If(r.IsPack, L("  (collection)", "  (συλλογή)"), ""), If(r.Format = "", "–", r.Format), LanguageText(r.Language), TextTools.FormatSize(r.Size), r.Seeders.ToString(), r.Indexer))
+                Dim row = gRes.Rows(gRes.Rows.Add(r.Title & If(r.IsPack, L("  (collection)", "  (συλλογή)"), ""), If(r.Format = "", "–", r.Format), LanguageOf(r), TextTools.FormatSize(r.Size), r.Seeders.ToString(), r.Indexer))
                 row.Tag = r
                 If r.Match < 2 Then row.DefaultCellStyle.ForeColor = Ui.Dim2
+                If r.Language <> "" Then row.Cells(2).Style.ForeColor = If(r.Language = "el", Ui.Good, If(WantsGreek(_book), Ui.Tan, If(r.Match < 2, Ui.Dim2, Ui.Fore)))
                 row.Cells(4).Style.ForeColor = If(r.Seeders >= 3, Ui.Good, If(r.Seeders = 0, Ui.Bad, Ui.Tan))
             Next
         End If
+        ' Said before anything is downloaded.
+        Dim shown = If(have, all.Where(Function(x) x.Match > 0).ToList(), New List(Of Release))
+        lNote.Visible = shown.Count > 0 AndAlso WantsGreek(_book) AndAlso Not shown.Any(Function(x) x.Language = "el")
         gRes.Visible = gRes.Rows.Count > 0 : lEmpty.Visible = gRes.Rows.Count = 0
         lEmpty.Text = If(have, L("None of your indexers has this book.", "Κανένας indexer σου δεν έχει αυτό το βιβλίο.") & vbCrLf & vbCrLf & L("More indexers with books find more.", "Με περισσότερους indexers βιβλίων βρίσκεις περισσότερα."),
             If(_findError <> "", _findError & vbCrLf & vbCrLf & L("Press F5 to try again.", "Πάτησε F5 για νέα προσπάθεια."),
@@ -295,8 +301,15 @@ Partial Public Class MainForm
         Buttons()
     End Sub
 
-    Private Shared Function LanguageText(l1 As String) As String
-        Return If(l1 = "el", L("Greek", "Ελληνικά"), If(l1 = "en", L("English", "Αγγλικά"), If(l1 = "other", L("Other", "Άλλη"), "–")))
+    Private Shared Function LanguageOf(r As Release) As String
+        If r.Language = "" Then Return "–"
+        If Not r.LanguageGuessed Then Return Ui.LanguageText(r.Language)
+        Return If(r.Language = "el", L("Probably Greek", "Μάλλον ελληνικά"), L("Probably English", "Μάλλον αγγλικά"))
+    End Function
+
+    ''' <summary>The reader wants this book in Greek: chosen above the wall, or opened by its Greek title.</summary>
+    Private Function WantsGreek(b As Book) As Boolean
+        Return _set.BookLanguage = "el" OrElse TextTools.HasGreek(b.Title)
     End Function
 
     Private ReadOnly Property Chosen As Release
@@ -306,11 +319,18 @@ Partial Public Class MainForm
     End Property
 
     Private Sub Buttons()
-        Dim r = Chosen, d = If(_book Is Nothing, Nothing, _down.Find(_book))
-        bGet.Text = If(d Is Nothing, L("Download", "Λήψη"), If(d.State = DownloadState.Done, L("Read", "Διάβασμα"), L("In My books", "Στα βιβλία μου")))
+        Dim r = Chosen, d = If(_book Is Nothing, Nothing, Kept(_book))
+        Dim foreign = d Is Nothing AndAlso r IsNot Nothing AndAlso WantsGreek(_book) AndAlso r.Language <> "el" AndAlso r.Language <> ""
+        bGet.Text = If(foreign, If(r.Language = "en", If(r.LanguageGuessed, L("Download (probably English)", "Λήψη (μάλλον αγγλικά)"), L("Download (English)", "Λήψη (αγγλικά)")), L("Download (not Greek)", "Λήψη (όχι ελληνικά)")), If(d Is Nothing, L("Download", "Λήψη"), If(d.State = DownloadState.Done, L("Read", "Διάβασμα"), L("In My books", "Στα βιβλία μου"))))
         bGet.Enabled = d IsNot Nothing OrElse (r IsNot Nothing AndAlso (_demo OrElse _client IsNot Nothing) AndAlso Not _getting)
         bWeb.Enabled = r IsNot Nothing AndAlso r.InfoUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)
     End Sub
+
+    ''' <summary>The download of this book. One that turned out to be in another language does not stand in the way of a Greek one.</summary>
+    Private Function Kept(b As Book) As DownloadItem
+        Dim d = _down.Find(b)
+        Return If(d IsNot Nothing AndAlso d.State = DownloadState.Done AndAlso ShelfPage.IsForeign(d), Nothing, d)
+    End Function
 
     Private Sub WishChanged()
         _down.Wish = _set.Wish()
@@ -336,7 +356,7 @@ Partial Public Class MainForm
     Private Async Sub GetClick(o As Object, e As EventArgs)
         Dim b = _book, r = Chosen, c = _client
         If b Is Nothing Then Return
-        Dim have = _down.Find(b)
+        Dim have = Kept(b)
         If have IsNot Nothing Then
             If have.State = DownloadState.Done Then OpenBook(have) Else ShowPage(True)
             Return
@@ -367,7 +387,11 @@ Partial Public Class MainForm
     End Sub
 
     Private Sub Done(d As DownloadItem)
-        Say(L("Ready to read: ", "Έτοιμο για διάβασμα: ") & d.Book.Display())
+        If ShelfPage.IsForeign(d) Then
+            Say(L("Ready, but it is not in Greek: ", "Έτοιμο, αλλά δεν είναι στα ελληνικά: ") & d.Book.Display(), True)
+        Else
+            Say(L("Ready to read: ", "Έτοιμο για διάβασμα: ") & d.Book.Display())
+        End If
         Buttons() : grid.Invalidate()
     End Sub
 

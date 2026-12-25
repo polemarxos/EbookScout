@@ -194,6 +194,11 @@ Public Module Ui
         g.Columns.Add(c)
     End Sub
 
+    ''' <summary>"el", "en" and "other" in words, "" for everything else.</summary>
+    Public Function LanguageText(code As String) As String
+        Return If(code = "el", L("Greek", "Ελληνικά"), If(code = "en", L("English", "Αγγλικά"), If(code = "other", L("Another language", "Άλλη γλώσσα"), "")))
+    End Function
+
     ''' <summary>Turns an error into something that says what to do next.</summary>
     Public Function Explain(ex As Exception) As String
         Dim p = TryCast(ex, ProwlarrException)

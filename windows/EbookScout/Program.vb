@@ -134,11 +134,12 @@ Public Module Program
             For Each x In {("Bram Stoker - Dracula (1897) [EPUB]", 0.9, 48, "Indexer A"), ("Μπραμ Στόκερ - Δράκουλας (epub)", 1.4, 12, "Indexer B"), ("Dracula - Bram Stoker - ENG - PDF", 2.6, 31, "Indexer C"), ("Στόκερ - Δράκουλας (Ελληνικά) PDF", 6.8, 4, "Indexer B"), ("Dracula by Bram Stoker MOBI AZW3", 1.8, 2, "Indexer A"), ("Bram Stoker - Complete Works - EPUB", 24.0, 19, "Indexer C")}
                 Dim r As New Release With {.Title = x.Item1, .Size = CLng(x.Item2 * 1048576), .Seeders = x.Item3, .Indexer = x.Item4, .InfoUrl = "https://example.org"}
                 r.Match = BookMatcher.Score(New Book With {.Title = "Δράκουλας", .Original = "Dracula", .Authors = New List(Of String) From {"Bram Stoker", "Μπραμ Στόκερ"}}, r.Title)
+                If el Then BookMatcher.ReadLanguage(New Book With {.Id = "x", .Title = "Δράκουλας", .Original = "Dracula", .Authors = New List(Of String) From {"Bram Stoker", "Μπραμ Στόκερ"}}, r)
                 found.Add(r)
             Next
             found = found.OrderByDescending(Function(r) BookMatcher.Rank(r, wish)).ToList()
             Dim about = If(el, "Ο νεαρός δικηγόρος Τζόναθαν Χάρκερ ταξιδεύει στην Τρανσυλβανία για να βοηθήσει έναν παράξενο κόμη να αγοράσει σπίτι στο Λονδίνο. Σύντομα καταλαβαίνει ότι είναι φυλακισμένος στο κάστρο.", "The young solicitor Jonathan Harker travels to Transylvania to help a strange count buy a house in London. Soon he understands that he is a prisoner in the castle.")
-            Dim d = Function(b As Book, s As DownloadState, size As Double, part As Double, file As String) New DownloadItem With {.Id = b.Id, .Book = b, .State = s, .Size = CLng(size * 1048576), .Have = CLng(size * part * 1048576), .Speed = If(s = DownloadState.Loading, 1300000, 0), .Peers = 14, .File = file}
+            Dim d = Function(b As Book, s As DownloadState, size As Double, part As Double, file As String) New DownloadItem With {.Id = b.Id, .Book = b, .State = s, .Size = CLng(size * 1048576), .Have = CLng(size * part * 1048576), .Speed = If(s = DownloadState.Loading, 1300000, 0), .Peers = 14, .File = file, .Language = If(file = "a.epub", "en", If(file = "", "", If(el, "el", "en")))}
             Dim made = Function() New Settings With {.BookLanguage = tag, .Downloads = New List(Of DownloadItem) From {
                 d(books(4), DownloadState.Loading, 2.1, 0.64, ""), d(books(8), DownloadState.Choosing, 0, 0, ""), d(books(2), DownloadState.Done, 0.8, 1, "a.epub"), d(books(6), DownloadState.Paused, 3.4, 0.3, ""), d(books(3), DownloadState.Done, 1.1, 1, "b.pdf")}}
             For shot = 0 To 3
