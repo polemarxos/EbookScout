@@ -49,6 +49,8 @@ Public Module Program
             AddHandler AppDomain.CurrentDomain.UnhandledException, Sub(o, e) Unexpected(TryCast(e.ExceptionObject, Exception), False)
             DebugLog.Folder = Path.Combine(Settings.DataDir, "logs")
             DebugLog.WatchErrors()
+            Catalog.Store = Path.Combine(Settings.DataDir, "cache")
+            Task.Run(AddressOf Catalog.Tidy)
             Do
                 Restart = False
                 RemoveUpdate()

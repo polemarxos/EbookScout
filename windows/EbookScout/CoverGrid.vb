@@ -4,7 +4,7 @@ Imports System.ComponentModel
 Public Module Covers
     Private ReadOnly Known As New Dictionary(Of String, Image)
     Private ReadOnly Asked As New HashSet(Of String)
-    Private ReadOnly Gate As New SemaphoreSlim(4, 4)
+    Private ReadOnly Gate As New SemaphoreSlim(14, 14)
     Public Property Offline As Boolean
     Public Event Came()
 
@@ -20,15 +20,25 @@ Public Module Covers
         Known(b.Key()) = img
     End Sub
 
+    ''' <summary>Brings covers before anybody scrolls to them.</summary>
+    Public Sub Ahead(l As IEnumerable(Of Book))
+        If Offline Then Return
+        For Each b In l
+            If b.Cover > 0 AndAlso Not Known.ContainsKey(b.Key()) AndAlso Asked.Add(b.Key()) Then Fetch(b)
+        Next
+    End Sub
+
     Private Async Sub Fetch(b As Book)
         Await Gate.WaitAsync()
         Dim again = False
         Try
             Dim data = Await Catalog.CoverAsync(b.Cover, CancellationToken.None)
             If data Is Nothing Then Return
-            Using ms As New MemoryStream(data), t = Image.FromStream(ms)
-                Known(b.Key()) = New Bitmap(t)
-            End Using
+            Known(b.Key()) = Await Task.Run(Function()
+                                                Using ms As New MemoryStream(data), t = Image.FromStream(ms)
+                                                    Return New Bitmap(t)
+                                                End Using
+                                            End Function)
             RaiseEvent Came()
         Catch ex As ArgumentException ' not a picture
         Catch ex As Exception When TypeOf ex Is Net.Http.HttpRequestException OrElse TypeOf ex Is OperationCanceledException
@@ -37,7 +47,7 @@ Public Module Covers
             Gate.Release()
         End Try
         If Not again Then Return
-        Await Task.Delay(15000)
+        Await Task.Delay(3000)
         Asked.Remove(b.Key()) : RaiseEvent Came()
     End Sub
 

@@ -195,13 +195,29 @@ Partial Public Class MainForm
         Dim mine = _run, text = tFind.Text.Trim(), walk = _walk
         _wallBusy = True
         NameWall(text)
+        ' The shelf of last time is there at once, and changes places with the new one when that comes.
+        Dim key = _set.Shelf & "-" & _set.BookLanguage, old = fresh AndAlso text = ""
+        If old Then grid.Add(Catalog.OldShelf(key)) : Covers.Ahead(grid.Items) : grid.Visible = grid.Items.Count > 0 : lWall.Visible = Not grid.Visible
         If grid.Items.Count = 0 Then lWall.Text = L("Loading…", "Φόρτωση…") : lWall.Visible = True : grid.Visible = False
         Dim problem = ""
         Try
             Dim l1 = Await walk.NextAsync(CancellationToken.None)
             If mine <> _run OrElse _closing Then Return
             _wallEnd = walk.Ended
-            grid.Add(l1)
+            If old Then
+                Catalog.KeepShelf(key, l1)
+                ' Nothing jumps when it is the same, or when somebody already opened a book.
+                If _book IsNot Nothing Then
+                    grid.Add(l1)
+                ElseIf Not grid.Items.Select(Function(b) b.Id).SequenceEqual(l1.Take(Catalog.PageSize).Select(Function(b) b.Id)) Then
+                    grid.Clear() : grid.Add(l1)
+                Else
+                    grid.Add(l1)
+                End If
+            Else
+                grid.Add(l1)
+            End If
+            Covers.Ahead(l1)
         Catch ex As Exception When TypeOf ex Is Net.Http.HttpRequestException OrElse TypeOf ex Is OperationCanceledException OrElse TypeOf ex Is Text.Json.JsonException
             If mine <> _run OrElse _closing Then Return
             problem = L("Open Library does not answer. It is tried again by itself in half a minute.", "Το Open Library δεν απαντά. Γίνεται νέα προσπάθεια μόνη της σε μισό λεπτό.")

@@ -219,6 +219,26 @@ Public Class BookTests
             If s = "trending" Then Assert.True(greek >= 10, $"only {greek} Greek titles")
             If s <> "greek" Then Assert.NotEqual(any1.Take(10).Select(Function(x) x.Id), el.Take(10).Select(Function(x) x.Id))
         Next
+        ' The covers of a whole wall, as the app asks for them, and once more from the disk.
+        Catalog.Store = Path.Combine(Path.GetTempPath(), "covers-" & Guid.NewGuid().ToString("N"))
+        Dim wall1 = (Await New BookWalk("", "trending", "").NextAsync(ct)).Where(Function(x) x.Cover > 0).Take(40).ToList()
+        For round = 1 To 2
+            Dim clock = Stopwatch.StartNew(), gate As New SemaphoreSlim(14, 14), times As New Collections.Concurrent.ConcurrentBag(Of Long)
+            Dim got = Await Task.WhenAll(wall1.Select(Async Function(x)
+                                                          Await gate.WaitAsync()
+                                                          Try
+                                                              Dim data = Await Catalog.CoverAsync(x.Cover, ct)
+                                                              times.Add(clock.ElapsedMilliseconds)
+                                                              Return data
+                                                          Finally
+                                                              gate.Release()
+                                                          End Try
+                                                      End Function))
+            Dim t = times.OrderBy(Function(x) x).ToArray()
+            Console.WriteLine($"covers, round {round}: {got.Where(Function(x) x IsNot Nothing).Count()} of {wall1.Count}, first {t(0)} ms, half {t(t.Length \ 2)} ms, all {t.Last()} ms")
+            If round = 2 Then Assert.True(t.Last() < 1500, "slow from the disk")
+        Next
+        Directory.Delete(Catalog.Store, True) : Catalog.Store = ""
         Dim found = Await New BookWalk("Dostoevsky", "", "el").NextAsync(ct)
         Console.WriteLine("search: " & String.Join(" | ", found.Take(6).Select(Function(x) x.Title)))
         Assert.True(TextTools.HasGreek(found(0).Title))
