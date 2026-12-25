@@ -25,10 +25,10 @@ class ScreensTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private var tag = "el"
 
-    private fun shot(name: String) {
+    private fun shot(name: String, view: android.view.View? = null) {
         rule.waitForIdle()
         val out = System.getProperty("shots").orEmpty(); if (out.isEmpty()) return
-        val v = rule.activity.window.decorView
+        val v = view ?: rule.activity.window.decorView
         val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(b))
         File(out).mkdirs(); File(out, "$name-$tag.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -96,6 +96,9 @@ class ScreensTest {
     /** What a person does: shelf, book, release, download button. */
     @Test fun aBookIsOpenedAndChosen() {
         val m = demo(true); show(m)
+        rule.onNodeWithText("Δημοφιλή τώρα").performClick(); rule.waitForIdle(); rule.onNodeWithText("Παιδικά").assertIsDisplayed()
+        tag = "el"; shot("shelves", android.view.inspector.WindowInspector.getGlobalWindowViews().last())
+        rule.onNodeWithText("Παιδικά").performClick(); rule.waitForIdle(); assertEquals("children", m.shelf)
         rule.onAllNodesWithText("Δράκουλας")[0].performClick(); rule.waitForIdle(); assertEquals("Δράκουλας", m.opened?.title)
         rule.onNodeWithText("Μπραμ Στόκερ - Δράκουλας (epub)").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Λήψη").assertIsEnabled()

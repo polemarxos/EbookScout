@@ -2,7 +2,6 @@ package com.polemarxos.ebookscout
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,7 +39,7 @@ fun ConnectScreen(m: AppModel, snack: SnackbarHostState, back: () -> Unit) = Sub
     if (m.link != Link.NONE) Card(colors = CardDefaults.cardColors(Panel), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
             Text(m.linkText, color = m.link.color)
-            Row(Modifier.horizontalScroll(rememberScrollState())) { TextButton({ m.connect() }) { Text(stringResource(R.string.again)) }; TextButton({ m.forget() }) { Text(stringResource(R.string.forget)) } }
+            FlowRow { TextButton({ m.connect() }) { Text(stringResource(R.string.again)) }; TextButton({ m.forget() }) { Text(stringResource(R.string.forget)) } }
         }
     }
     LaunchedEffect(Unit) { if (m.link != Link.OK && m.link != Link.WARN) m.look() }
@@ -105,7 +104,7 @@ fun SettingsScreen(m: AppModel, snack: SnackbarHostState, go: (Page) -> Unit, ba
     Go(Icons.Default.Computer, R.string.computer, if (m.link == Link.NONE) stringResource(R.string.set_none) else m.linkText, m.link.color) { go(Page.CONNECT) }
     Go(Icons.Default.VpnLock, R.string.network, stringResource(if (m.wgOn) R.string.wg_only else R.string.set_direct), if (!m.wgOn) Dim else if (m.netUp == true) Good else Bad) { go(Page.NETWORK) }
     Text(stringResource(R.string.set_format), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (f in listOf("EPUB", "PDF", "MOBI", "AZW3")) FilterChip(m.format == f, { m.changeFormat(f) }, { Text(f) }) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (f in listOf("EPUB", "PDF", "MOBI", "AZW3")) FilterChip(m.format == f, { m.changeFormat(f) }, { Text(f) }) }
     Text(stringResource(R.string.set_new), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
     m.update?.let { u ->
         Card(colors = CardDefaults.cardColors(Panel), modifier = Modifier.fillMaxWidth()) {

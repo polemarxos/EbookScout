@@ -10,11 +10,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -74,6 +72,25 @@ fun shelfName(s: String) = stringResource(when (s) {
     "romance" -> R.string.s_romance; "historical" -> R.string.s_historical; "horror" -> R.string.s_horror; "biography" -> R.string.s_biography; "history" -> R.string.s_history; "science" -> R.string.s_science; else -> R.string.s_children
 })
 
+/** Shows what is chosen, and opens the list of all. */
+@Composable
+private fun Choose(icon: ImageVector, all: List<Pair<String, String>>, now: String, modifier: Modifier, set: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Surface({ open = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp), color = Panel) {
+            Row(Modifier.padding(12.dp, 8.dp, 6.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // With large letters the words need the room.
+                if (androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.2f) { Icon(icon, null, Modifier.size(18.dp), tint = Tan); Spacer(Modifier.width(8.dp)) }
+                Text(all.firstOrNull { it.first == now }?.second ?: all[0].second, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+                Icon(Icons.Default.ArrowDropDown, null, tint = Dim)
+            }
+        }
+        DropdownMenu(open, { open = false }) {
+            all.forEach { (k, t) -> DropdownMenuItem({ Text(t, color = if (k == now) MaterialTheme.colorScheme.primary else Color.Unspecified) }, { open = false; if (k != now) set(k) }, trailingIcon = if (k == now) ({ Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary) }) else null) }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BooksScreen(m: AppModel, snack: SnackbarHostState, go: (Page) -> Unit, nav: @Composable () -> Unit) {
@@ -96,10 +113,11 @@ fun BooksScreen(m: AppModel, snack: SnackbarHostState, go: (Page) -> Unit, nav: 
                     OutlinedTextField(m.find, m::typed, Modifier.fillMaxWidth(), placeholder = { Text(stringResource(R.string.find)) }, singleLine = true, shape = RoundedCornerShape(14.dp), leadingIcon = { Icon(Icons.Default.Search, null) },
                         trailingIcon = { if (m.find.isNotEmpty()) IconButton({ m.typed("") }) { Icon(Icons.Default.Close, stringResource(R.string.clear)) } },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); m.findNow() }))
-                    if (m.find.isBlank()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(Catalog.shelves.map { it.first }) { s -> FilterChip(m.shelf == s, { m.changeShelf(s) }, { Text(shelfName(s)) }) } }
-                    else OutlinedButton({ focus.clearFocus(); m.openTyped() }, Modifier.fillMaxWidth()) { Icon(Icons.Default.TravelExplore, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.exactly)) }
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for ((l, t) in listOf("" to R.string.any, "el" to R.string.first_el, "en" to R.string.first_en)) FilterChip(m.language == l, { m.changeLanguage(l) }, { Text(stringResource(t), maxLines = 1) })
+                    if (m.find.isNotBlank()) OutlinedButton({ focus.clearFocus(); m.openTyped() }, Modifier.fillMaxWidth()) { Icon(Icons.Default.TravelExplore, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.exactly)) }
+                    // Everything to choose from opens as a list, so nothing hides beyond the edge of the screen.
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (m.find.isBlank()) Choose(Icons.Default.Category, Catalog.shelves.map { it.first to shelfName(it.first) }, m.shelf, Modifier.weight(1f)) { focus.clearFocus(); m.changeShelf(it) }
+                        Choose(Icons.Default.Language, listOf("" to stringResource(R.string.any), "el" to stringResource(R.string.first_el), "en" to stringResource(R.string.first_en)), m.language, Modifier.weight(1f)) { focus.clearFocus(); m.changeLanguage(it) }
                     }
                     if (m.server == null) ConnectCard { go(Page.CONNECT) }
                 }
