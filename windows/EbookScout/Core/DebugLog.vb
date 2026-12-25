@@ -131,13 +131,15 @@ Public Module DebugLog
         End Sub
 
         Protected Overrides Async Function SendAsync(q As HttpRequestMessage, ct As CancellationToken) As Task(Of HttpResponseMessage)
+            ' The signed part of a download link says nothing about a fault.
+            Dim at = If(q.RequestUri.Host.EndsWith(".githubusercontent.com", StringComparison.OrdinalIgnoreCase), q.RequestUri.GetLeftPart(UriPartial.Path), q.RequestUri.ToString())
             Dim t = Stopwatch.StartNew(), quiet = q.RequestUri.Host = "covers.openlibrary.org"
             Try
                 Dim r = Await MyBase.SendAsync(q, ct).ConfigureAwait(False)
-                If Not quiet OrElse (Not r.IsSuccessStatusCode AndAlso r.StatusCode <> Net.HttpStatusCode.NotFound) Then Write("http", $"{q.Method} {q.RequestUri} -> {CInt(r.StatusCode)} in {t.ElapsedMilliseconds} ms")
+                If Not quiet OrElse (Not r.IsSuccessStatusCode AndAlso r.StatusCode <> Net.HttpStatusCode.NotFound) Then Write("http", $"{q.Method} {at} -> {CInt(r.StatusCode)} in {t.ElapsedMilliseconds} ms")
                 Return r
             Catch ex As Exception
-                Write("http", $"{q.Method} {q.RequestUri} failed after {t.ElapsedMilliseconds} ms: {Short1(ex)}")
+                Write("http", $"{q.Method} {at} failed after {t.ElapsedMilliseconds} ms: {Short1(ex)}")
                 Throw
             End Try
         End Function

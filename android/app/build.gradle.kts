@@ -4,8 +4,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val appVersion = "1.1.0"
-val appVersionCode = 10100
+val appVersion = "1.1.1"
+val appVersionCode = 10101
 
 android {
     namespace = "com.polemarxos.ebookscout"

@@ -31,6 +31,7 @@ Partial Public Class MainForm
                 _phones = New PhoneServer(If(_set.PhonePort > 0, _set.PhonePort, 9997)) With {.Find = AddressOf Here, .CodeText = AddressOf PairText, .Pair = AddressOf AskPhoneAsync}
                 If _set.PhonePort <> _phones.Port Then _set.PhonePort = _phones.Port : SaveNow()
                 DebugLog.Write("home", "answers phones on port " & _phones.Port)
+                DebugLog.Write("home", AboutPhones())
             Catch ex As IOException
                 Say(L("The connection for phones did not start: ", "Η σύνδεση για κινητά δεν ξεκίνησε: ") & ex.Message, True)
             End Try
@@ -43,6 +44,26 @@ Partial Public Class MainForm
             End Try
         End If
     End Sub
+
+    ''' <summary>For the debug log: can a phone reach this computer?</summary>
+    Private Function AboutPhones() As String
+        Dim l1 = Firewall.Blocks()
+        Return $"Phones: found {_set.FindMe.GetValueOrDefault()}, allowed {_set.PhonesOn}, port {If(_phones Is Nothing, 0, _phones.Port)}, search port {_beacon IsNot Nothing}, address {Home.Address()}, blocked by {If(l1.Count = 0, "nothing", String.Join(", ", l1))}"
+    End Function
+
+    Private _blocks As String = ""
+    Private _blocksLook As Date
+
+    ''' <summary>Once a minute: does a rule of the firewall keep the phones out? It is said once, when it begins.</summary>
+    Private Async Function NoteBlocksAsync() As Task
+        If _demo OrElse _phones Is Nothing OrElse Date.Now < _blocksLook Then Return
+        _blocksLook = Date.Now.AddMinutes(1)
+        Dim l1 = Await Task.Run(AddressOf Firewall.Blocks), t = String.Join(", ", l1)
+        If _closing OrElse t = _blocks Then Return
+        _blocks = t
+        DebugLog.Write("firewall", If(t = "", "nothing blocks the phones any more", "the phones are blocked by: " & t))
+        If t <> "" Then Say(Firewall.BlockText(l1), True)
+    End Function
 
     ' Called on other threads.
     Private Function Here(nonce As String) As String

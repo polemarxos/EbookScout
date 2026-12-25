@@ -118,6 +118,7 @@ Public Class PhoneServer
                     Dim b(size - 1) As Byte
                     Await s.ReadExactlyAsync(b.AsMemory(), stop1.Token).ConfigureAwait(False)
                     Dim x = Home.Nonce(Encoding.UTF8.GetString(b))
+                    If x <> "" Then DebugLog.Write("home", "a phone asks who is here, from " & CType(client.Client.RemoteEndPoint, IPEndPoint).Address.ToString())
                     If x <> "" Then body = Encoding.UTF8.GetBytes(Find(x)) : answer = 200
                 ElseIf lines(0).StartsWith("POST /pair", StringComparison.Ordinal) AndAlso size > 0 AndAlso size <= 4000 AndAlso Pair IsNot Nothing Then
                     Dim b(size - 1) As Byte

@@ -351,7 +351,49 @@ Public Class TwoServersTests
     End Sub
 End Class
 
+''' <summary>The way out changes while the app runs. Only with EBOOKSCOUT_ENGINE.</summary>
+<Collection("network")>
+Public Class NetworkTests
+    <Fact>
+    Public Async Function AnOldClientFollowsAnotherNetwork() As Task
+        Dim engine = Environment.GetEnvironmentVariable("EBOOKSCOUT_ENGINE")
+        If engine = "" Then Return
+        NetEngine.ExePath = engine
+        Using c As New HttpClient(NetEngine.Handler()) With {.Timeout = TimeSpan.FromSeconds(40)}
+            Try
+                NetEngine.Mode = NetMode.Direct
+                Await Try1(c)
+                Dim card = NetEngine.Cards().First().Name
+                ' Two at once, as when the person applies a network while the app starts a fallen engine again.
+                Await Task.WhenAll(NetEngine.StartAsync(NetMode.NetworkCard, card, "", False), NetEngine.StartAsync(NetMode.NetworkCard, card, "", False))
+                Assert.True((Await NetEngine.StatusAsync()).Up)
+                Dim t = Await Try1(c)
+                Assert.DoesNotContain("407", t)
+                If Environment.GetEnvironmentVariable("CATALOGUE_LIVE") = "1" Then Assert.Equal("200", t)
+                Assert.Single(Process.GetProcessesByName(IO.Path.GetFileNameWithoutExtension(engine)))
+            Finally
+                Await2()
+            End Try
+        End Using
+    End Function
+
+    Private Shared Sub Await2()
+        NetEngine.StopAsync().GetAwaiter().GetResult() : NetEngine.Mode = NetMode.Direct
+    End Sub
+
+    Private Shared Async Function Try1(c As HttpClient) As Task(Of String)
+        Try
+            Using r = Await c.GetAsync("https://openlibrary.org/robots.txt")
+                Return CInt(r.StatusCode).ToString()
+            End Using
+        Catch ex As HttpRequestException
+            Return ex.Message
+        End Try
+    End Function
+End Class
+
 ''' <summary>The real engine with an example torrent of net/seed_test.go. Only with EBOOKSCOUT_SEED and EBOOKSCOUT_ENGINE.</summary>
+<Collection("network")>
 Public Class DownloadTests
     <Fact>
     Public Async Function FromTorrentToBook() As Task

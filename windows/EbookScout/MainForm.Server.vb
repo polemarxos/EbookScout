@@ -147,7 +147,7 @@ Partial Public Class MainForm
     ''' the updater of another Prowlarr on this computer, which ends every Prowlarr by name.
     ''' </summary>
     Private Async Sub Watch_Tick(o As Object, e As EventArgs) Handles Watch.Tick
-        If _closing OrElse _busy Then Return
+        If _closing OrElse _busy OrElse NetEngine.Starting Then Return
         _ticks += 1
         Watch.Stop()
         Try
@@ -159,7 +159,7 @@ Partial Public Class MainForm
                 Await ShowNetAsync()
             End If
             If _closing OrElse _server.UserStopped Then Return
-            If _ticks Mod 6 = 0 AndAlso _wallFailed AndAlso Not _wallBusy AndAlso NetEngine.Running Then Await LoadWallAsync(True)
+            If _ticks Mod 6 = 0 AndAlso _wallFailed AndAlso _book Is Nothing AndAlso Not _wallBusy AndAlso NetEngine.Running Then Await LoadWallAsync(True)
             If _closing Then Return
             If _client Is Nothing Then
                 If _ticks Mod 3 = 0 Then Await ServerAsync()
@@ -175,6 +175,7 @@ Partial Public Class MainForm
                 If _misses >= 2 AndAlso Not _closing Then DebugLog.Write("prowlarr", "gone, starting again") : _client = Nothing : Await ServerAsync()
                 If alive AndAlso Not _closing AndAlso Not Other AndAlso Date.Now >= _nextServerUpdate AndAlso _find Is Nothing AndAlso Not _getting Then Await UpdateServerAsync()
             End If
+            If Not _closing Then Await NoteBlocksAsync()
             If Not _closing AndAlso Date.Now >= _updateLook Then Await LookForUpdate(False)
         Finally
             If Not _closing Then Watch.Start()
@@ -267,7 +268,7 @@ Partial Public Class MainForm
         Using d As New SaveFileDialog With {.FileName = "EbookScout-log.zip", .Filter = "zip|*.zip"}
             If d.ShowDialog(Me) <> DialogResult.OK Then Return
             Try
-                DebugLog.Save(d.FileName, $"EbookScout {Program.Current}{vbCrLf}{Runtime.InteropServices.RuntimeInformation.OSDescription}{vbCrLf}Prowlarr: {lConn.Text}{vbCrLf}Network: {_set.Net}", _server.LogFiles())
+                DebugLog.Save(d.FileName, $"EbookScout {Program.Current}{vbCrLf}{Runtime.InteropServices.RuntimeInformation.OSDescription}{vbCrLf}Prowlarr: {lConn.Text}{vbCrLf}Network: {_set.Net}, engine runs {NetEngine.Running}, {lNet.Text}{vbCrLf}{AboutPhones()}", _server.LogFiles())
             Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException
                 MessageBox.Show(Me, ex.Message, "EbookScout", MessageBoxButtons.OK, MessageBoxIcon.Warning)
             End Try
@@ -292,6 +293,7 @@ Partial Public Class MainForm
             bUpdate.Visible = _update IsNot Nothing
             If _update IsNot Nothing Then bUpdate.Text = If(_ready <> "", L("Restart to update", "Επανεκκίνηση για ενημέρωση"), L("New version ", "Νέα έκδοση ") & _update.Version.ToString())
             If asked AndAlso _update Is Nothing Then Say(L("You have the newest version.", "Έχεις τη νεότερη έκδοση."))
+            If asked AndAlso _update IsNot Nothing AndAlso _ready = "" AndAlso _set.AutoUpdate Then Say(L("Downloading the new version…", "Λήψη της νέας έκδοσης…"))
             If _update IsNot Nothing AndAlso _ready = "" AndAlso _set.AutoUpdate Then Await PrepareAsync()
         Catch ex As Exception When TypeOf ex Is HttpRequestException OrElse TypeOf ex Is OperationCanceledException OrElse TypeOf ex Is Text.Json.JsonException
             _updateLook = Date.Now.AddMinutes(10)
@@ -301,7 +303,14 @@ Partial Public Class MainForm
     End Function
 
     ''' <summary>Downloads the new version. It goes in when EbookScout closes, or at once with the button.</summary>
-    Private Async Function PrepareAsync() As Task
+    Private Function PrepareAsync() As Task
+        ' The button can be pressed while it already comes down by itself.
+        If _preparing Is Nothing OrElse _preparing.IsCompleted Then _preparing = GetNewAsync()
+        Return _preparing
+    End Function
+    Private _preparing As Task
+
+    Private Async Function GetNewAsync() As Task
         Try
             Dim fresh = Await Updater.DownloadAsync(_update, Program.UpdateDir, Nothing, _stop.Token)
             If _closing Then Return

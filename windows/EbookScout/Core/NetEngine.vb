@@ -69,13 +69,23 @@ Public Module NetEngine
         Return Convert.ToHexString(RandomNumberGenerator.GetBytes(20)).ToLowerInvariant()
     End Function
 
+    Private ReadOnly Now1 As New Pass()
+
+    ''' <summary>A HttpClient reads the credentials of its proxy only once and keeps them. So it gets an object that looks each time.</summary>
+    Private Class Pass
+        Implements ICredentials
+        Public Function GetCredential(uri As Uri, authType As String) As NetworkCredential Implements ICredentials.GetCredential
+            Return If(Mode = NetMode.Direct, HttpClient.DefaultProxy.Credentials?.GetCredential(uri, authType), New NetworkCredential("ebookscout", Token))
+        End Function
+    End Class
+
     ''' <summary>Every HttpClient of the app uses this. Home addresses stay in the home.</summary>
     Public Class Route
         Implements IWebProxy
 
         Public Property Credentials As ICredentials Implements IWebProxy.Credentials
             Get
-                Return If(Mode = NetMode.Direct, HttpClient.DefaultProxy.Credentials, New NetworkCredential("ebookscout", Token))
+                Return Now1
             End Get
             Set(value As ICredentials)
             End Set
@@ -138,12 +148,23 @@ Public Module NetEngine
 
     ''' <summary>Starts the engine, or starts it again with other settings.</summary>
     Public Async Function StartAsync(newMode As NetMode, card As String, wireGuard As String, detach As Boolean) As Task
-        Await StopAsync().ConfigureAwait(False)
-        Mode = newMode
-        Dim r = Await LaunchAsync(newMode, card, wireGuard, detach, ProxyPort, "engine").ConfigureAwait(False)
-        ProxyPort = r.ProxyPort : ControlUrl = r.Url
-        _process = r.Program : _detached = detach
+        ' Two starts at once would leave an engine running that nobody knows.
+        Await _starts.WaitAsync().ConfigureAwait(False)
+        Starting = True
+        Try
+            Await StopAsync().ConfigureAwait(False)
+            Mode = newMode
+            Dim r = Await LaunchAsync(newMode, card, wireGuard, detach, ProxyPort, "engine").ConfigureAwait(False)
+            ProxyPort = r.ProxyPort : ControlUrl = r.Url
+            _process = r.Program : _detached = detach
+        Finally
+            Starting = False
+            _starts.Release()
+        End Try
     End Function
+    Private ReadOnly _starts As New SemaphoreSlim(1, 1)
+    ''' <summary>It is on its way, so nobody else has to start it.</summary>
+    Public Property Starting As Boolean
 
     ''' <summary>Starts one engine. The app has one; the portable Prowlarr gets its own when it has its own network.</summary>
     Friend Async Function LaunchAsync(newMode As NetMode, card As String, wireGuard As String, detach As Boolean, port As Integer, log As String) As Task(Of (Program As Process, ProxyPort As Integer, Url As String))

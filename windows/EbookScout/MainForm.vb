@@ -232,7 +232,8 @@ Partial Public Class MainForm
         Finally
             If mine = _run Then _wallBusy = False
         End Try
-        _wallFailed = problem <> "" AndAlso grid.Items.Count = 0
+        ' The shelf of last time can stand there although nothing new came: that is tried again too.
+        If fresh OrElse problem = "" Then _wallFailed = problem <> ""
         lWall.Text = If(problem <> "", problem, If(text <> "", L("The catalogue does not know this book. It may still be on your indexers: press the button above.", "Ο κατάλογος δεν ξέρει αυτό το βιβλίο. Μπορεί να το έχουν οι indexers σου: πάτησε το κουμπί από πάνω."), L("No books here.", "Κανένα βιβλίο εδώ.")))
         lWall.Visible = grid.Items.Count = 0 : grid.Visible = grid.Items.Count > 0
     End Function

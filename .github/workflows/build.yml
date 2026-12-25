@@ -51,14 +51,14 @@ jobs:
       - name: From a torrent to a book
         shell: bash
         run: |
-          export EBOOKSCOUT_SEED="$(cygpath -m "$RUNNER_TEMP")/seed" EBOOKSCOUT_ENGINE="$(cygpath -m "$PWD")/windows/EbookScout/tools/ebookscout-net.exe"
+          export CATALOGUE_LIVE=1 EBOOKSCOUT_SEED="$(cygpath -m "$RUNNER_TEMP")/seed" EBOOKSCOUT_ENGINE="$(cygpath -m "$PWD")/windows/EbookScout/tools/ebookscout-net.exe"
           mkdir -p "$EBOOKSCOUT_SEED"
           # Built first, so that the wait below is only for the torrent.
           (cd net && go test -c -o "$RUNNER_TEMP/seed.test.exe" .)
           (cd net && "$RUNNER_TEMP/seed.test.exe" -test.run TestSeedForApp -test.v > "$EBOOKSCOUT_SEED/seed.log" 2>&1) &
           for i in $(seq 60); do test -f "$EBOOKSCOUT_SEED/peer" && break; sleep 1; done
           test -f "$EBOOKSCOUT_SEED/peer" || { cat "$EBOOKSCOUT_SEED/seed.log"; exit 1; }
-          dotnet test windows/tests/EbookScout.Tests -c Release --no-build --filter FullyQualifiedName~DownloadTests --logger "console;verbosity=normal"
+          dotnet test windows/tests/EbookScout.Tests -c Release --no-build --filter 'FullyQualifiedName~DownloadTests|FullyQualifiedName~NetworkTests' --logger "console;verbosity=normal"
           test -f "$EBOOKSCOUT_SEED/stop"
       - name: Publish and open the windows
         shell: pwsh

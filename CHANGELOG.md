@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1
+
+- Windows: after another choice in Network, the catalogue and the covers stopped loading until EbookScout was started again (error 407). They follow the new choice at once now.
+- Windows: when the catalogue can't be reached, it is tried again by itself also while the shelf of last time is shown.
+- Windows: the update button no longer shows an error when the new version is already coming down.
+- Windows: EbookScout says when a rule of the firewall keeps phones out, and the debug log shows whether a phone looked for this computer.
+
 ## 1.1.0
 
 - **The phone finds the computer by itself.** Open EbookScout on both: the phone asks "Is this your computer?", both show the same number, and you press Allow on the computer. The QR code and the four digits are still there.
