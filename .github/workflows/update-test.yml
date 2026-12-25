@@ -1,0 +1,50 @@
+# By hand, after a release: an older copy must turn itself into the newest release, with the zip and never with the Setup.
+name: Update test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: net/go.mod
+          cache-dependency-path: net/go.sum
+      - shell: bash
+        run: net/build.sh windows
+      - name: An older copy updates itself
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          function Check($ok, $what) { "$(if ($ok) { 'ok ' } else { 'BAD' }) $what"; if (-not $ok) { Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 40; throw $what } }
+          function Wait-Until($seconds, $test) { foreach ($i in 1..$seconds) { if (& $test) { return $true }; Start-Sleep 1 }; return $false }
+          $new = (gh api repos/$env:GITHUB_REPOSITORY/releases/latest --jq .tag_name).TrimStart('v')
+          gh release download "v$new" -p EbookScout-win-x64.zip -D new
+          Expand-Archive new/EbookScout-win-x64.zip new
+          $app = "$env:RUNNER_TEMP\Φορητό αντίγραφο"; $log = "$app\data\logs\ebookscout.log"
+          dotnet publish windows/EbookScout -c Release -r win-x64 --self-contained true -p:DebugType=none -p:Version=0.9.0 -o $app
+          New-Item -ItemType Directory "$app\data" -Force | Out-Null
+          '{"Language":"en","Shelf":"classics"}' > "$app\data\ebookscout.json"
+          $p = Start-Process "$app\EbookScout.exe" -PassThru
+          Check (Wait-Until 420 { (Test-Path $log) -and (Select-String -Quiet "\[update\] $([regex]::Escape($new)) is ready" $log) }) "finds and downloads $new by itself"
+          Check (-not (Get-ChildItem "$app\data\update" -Recurse -Filter '*Setup*')) 'no Setup was downloaded'
+          Start-Sleep 3; $p.CloseMainWindow() | Out-Null
+          Check ($p.WaitForExit(60000)) 'closes'
+          Check (Wait-Until 120 { -not (Get-Process EbookScout -ErrorAction SilentlyContinue) -and (Get-FileHash "$app\EbookScout.dll").Hash -eq (Get-FileHash new/EbookScout/EbookScout.dll).Hash }) 'the new version took its place'
+          $bad = Get-ChildItem new/EbookScout -Recurse -File | Where-Object { $o = "$app\" + [IO.Path]::GetRelativePath("$pwd\new\EbookScout", $_.FullName); -not (Test-Path $o) -or (Get-FileHash $o).Hash -ne (Get-FileHash $_.FullName).Hash }
+          Check (-not $bad) 'all files are those of the release'
+          Check ((Select-String -Quiet classics "$app\data\ebookscout.json") -and (Test-Path "$app\tools\Prowlarr-data\config.xml")) 'settings and Prowlarr are kept'
+          Remove-Item $log
+          $p = Start-Process "$app\EbookScout.exe" -PassThru
+          Check (Wait-Until 120 { (Test-Path $log) -and (Select-String -Quiet 'answers after' $log) }) 'the new version opens and starts its Prowlarr'
+          Start-Sleep 15
+          Check ((Select-String -Quiet "EbookScout $([regex]::Escape($new))" $log) -and -not (Select-String -Quiet 'UNEXPECTED|is ready' $log)) "it is $new and does not update again"
+          Get-Process EbookScout, ebookscout-net, Prowlarr* -ErrorAction SilentlyContinue | Stop-Process -Force

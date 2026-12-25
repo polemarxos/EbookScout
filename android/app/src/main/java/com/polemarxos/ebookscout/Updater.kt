@@ -67,7 +67,7 @@ object Updater {
     fun sumOf(sums: String, name: String): String =
         sums.lines().map { it.trim().split(Regex("[ *]+")) }.firstOrNull { it.size == 2 && it[1] == name && it[0].length == 64 }?.get(0) ?: ""
 
-    /** The usual way, with a file for Android's own installer. Some makers (Xiaomi) block the other one, so it stays wherever there is room. */
+    /** The usual way, with a file for Android's own installer. Some makers block the other one, so it stays wherever there is room. */
     suspend fun download(c: Context, u: Update, progress: (Float) -> Unit): Intent =
         Intent(Intent.ACTION_VIEW).setDataAndType(FileProvider.getUriForFile(c, c.packageName + ".files", fetch(c, u, progress)), "application/vnd.android.package-archive")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)

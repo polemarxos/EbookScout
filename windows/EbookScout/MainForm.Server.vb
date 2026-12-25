@@ -305,6 +305,7 @@ Partial Public Class MainForm
             Dim fresh = Await Updater.DownloadAsync(_update, Program.UpdateDir, Nothing, _stop.Token)
             If _closing Then Return
             _ready = Path.Combine(fresh, "EbookScout.exe")
+            DebugLog.Write("update", _update.Version.ToString() & " is ready")
             bUpdate.Text = L("Restart to update", "Επανεκκίνηση για ενημέρωση")
         Catch ex As Exception
             DebugLog.Write("update", "download failed: " & ex.Message)

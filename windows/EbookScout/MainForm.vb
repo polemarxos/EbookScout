@@ -80,6 +80,8 @@ Partial Public Class MainForm
         For Each r In {SizeType.AutoSize, SizeType.AutoSize, SizeType.AutoSize, SizeType.Percent}
             pBooks.RowStyles.Add(New RowStyle(r, 100))
         Next
+        ' Without this a long heading makes the page wider than its place.
+        pBooks.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100)) : lPage.AutoSize = False : lPage.AutoEllipsis = True : lPage.Dock = DockStyle.Fill : lPage.Height = lPage.PreferredHeight
         Dim host As New Panel With {.Dock = DockStyle.Fill, .Margin = New Padding(0)}
         lWall.AutoSize = False : lWall.Dock = DockStyle.Fill : lWall.TextAlign = ContentAlignment.MiddleCenter : lWall.Padding = New Padding(40)
         host.Controls.Add(lWall) : host.Controls.Add(grid)
@@ -94,6 +96,7 @@ Partial Public Class MainForm
         For Each r In {SizeType.AutoSize, SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize}
             pBook.RowStyles.Add(New RowStyle(r, 100))
         Next
+        pBook.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
         head.Controls.Add(bClose)
         AddHandler head.Resize, Sub() bClose.Location = New Point(head.Width - bClose.Width - Look.Px(Me, 8), Look.Px(Me, 8))
         Dim host2 As New Panel With {.Dock = DockStyle.Fill, .Margin = New Padding(0, 0, 0, 10), .BackColor = Ui.Panel}
@@ -150,7 +153,7 @@ Partial Public Class MainForm
                                                End Sub
         ' In a narrow window the name of the release needs the room.
         AddHandler gRes.Resize, Sub()
-                                    gRes.Columns(2).Visible = gRes.Width > Look.Px(Me, 440) : gRes.Columns(5).Visible = gRes.Width > Look.Px(Me, 520)
+                                    gRes.Columns(3).Visible = gRes.Width > Look.Px(Me, 440) : gRes.Columns(5).Visible = gRes.Width > Look.Px(Me, 520)
                                 End Sub
         AddHandler gRes.SelectionChanged, Sub() Buttons()
         AddHandler gRes.CellDoubleClick, Sub(o, e) If e.RowIndex >= 0 Then GetClick(o, e)

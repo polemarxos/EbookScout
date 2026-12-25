@@ -42,6 +42,7 @@ class DeviceTest {
     private fun epub(text: String) = ByteArrayOutputStream().also { o -> ZipOutputStream(o).use { z ->
         val m = "application/epub+zip".toByteArray()
         z.putNextEntry(ZipEntry("mimetype").apply { method = ZipEntry.STORED; size = m.size.toLong(); compressedSize = size; crc = CRC32().apply { update(m) }.value }); z.write(m); z.closeEntry()
+        z.putNextEntry(ZipEntry("META-INF/container.xml")); z.write("<container/>".toByteArray()); z.closeEntry()
         z.putNextEntry(ZipEntry("a/1.xhtml")); z.write(text.toByteArray()); z.closeEntry()
     } }.toByteArray()
 
@@ -152,6 +153,16 @@ class DeviceTest {
             android.util.Log.i("EbookScoutTest", "covers, round $round: ${t.size} of ${jobs.size}, first ${t.firstOrNull()} ms, half ${t.getOrNull(t.size / 2)} ms, all ${t.lastOrNull()} ms")
             assertTrue(t.size >= jobs.size * 8 / 10)
         }
+    }
+
+    /** An old version finds the newest release, and the file is the one that was published. Before the first release there is nothing to find. */
+    @Test fun findsTheNewestRelease() = runBlocking {
+        NetEngine.setUp(app); NetEngine.use("")
+        val u = try { Updater.check("0.0.1") } catch (e: IOException) { android.util.Log.i("EbookScoutTest", "GitHub does not answer: $e"); return@runBlocking } ?: return@runBlocking
+        val f = Updater.fetch(app, u) { }
+        val i = app.packageManager.getPackageArchiveInfo(f.path, 0)!!
+        android.util.Log.i("EbookScoutTest", "newest release ${u.version}, file ${i.packageName} ${i.versionName}")
+        assertEquals(app.packageName, i.packageName); assertEquals(u.version, i.versionName); f.delete(); Unit
     }
 
     /** The app opens on a real system and stays open. */
