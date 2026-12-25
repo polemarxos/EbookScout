@@ -121,22 +121,51 @@ Public Class BookTests
         Assert.Contains("&lang=el", Catalog.Address("Δράκουλας", "el", 1))
     End Sub
 
+    <Fact>
+    Public Sub TheWishedLanguageComesFirstOnTheWall()
+        Dim book = Function(id As Integer, t As String) New Book With {.Id = "OL" & id & "W", .Title = t}
+        For Each shelf In Catalog.Shelves.Select(Function(x) x.Name)
+            Dim w As New BookWalk("", shelf, "el")
+            Assert.Contains("language%3Agre", w.NextAddress()) : Assert.Contains("lang=el", w.NextAddress())
+        Next
+        Dim t1 As New BookWalk("", "trending", "el")
+        ' few Greek ones: after them the usual list, without those that were already there
+        Assert.Equal({"Έμμα", "Emma"}, t1.Take(New List(Of Book) From {book(1, "Emma"), book(2, "Έμμα")}).Select(Function(x) x.Title))
+        Assert.Contains("/trending/weekly.json", t1.NextAddress()) : Assert.Contains("page=1", t1.NextAddress()) : Assert.False(t1.Ended)
+        Assert.Equal({"Dracula"}, t1.Take(New List(Of Book) From {book(1, "Emma"), book(3, "Dracula")}).Select(Function(x) x.Title))
+        Assert.True(t1.Ended)
+        ' many: the next part is Greek too
+        Dim t2 As New BookWalk("", "crime", "el")
+        t2.Take(Enumerable.Range(1, 100).Select(Function(i) book(i, "Τίτλος")).ToList())
+        Assert.Contains("language%3Agre", t2.NextAddress()) : Assert.Contains("page=2", t2.NextAddress())
+        Assert.Contains("language%3Aeng", New BookWalk("Emma", "", "en").NextAddress())
+        Assert.DoesNotContain("language%3A", New BookWalk("Emma", "", "").NextAddress())
+        Assert.Contains("lang=el", New BookWalk("Έμμα", "", "").NextAddress())
+        Assert.True(New BookWalk(":", "", "").Ended)
+    End Sub
+
     ''' <summary>The real catalogue. Only with CATALOGUE_LIVE=1.</summary>
     <Fact>
     Public Async Function AsksTheRealCatalogue() As Task
         If Environment.GetEnvironmentVariable("CATALOGUE_LIVE") <> "1" Then Return
         Dim ct = CancellationToken.None
-        Dim l = Await Catalog.SearchAsync("Dracula Stoker", "", 1, ct)
+        Dim l = Await New BookWalk("Dracula Stoker", "", "").NextAsync(ct)
         Dim d = l.First(Function(x) x.Title = "Dracula")
         Assert.Contains("Stoker", d.Author)
         Assert.True(d.Cover > 0 AndAlso d.Year = 1897, $"{d.Cover} {d.Year}")
         Assert.NotEqual("", Await Catalog.AboutAsync(d.Id, ct))
         Assert.True((Await Catalog.CoverAsync(d.Cover, ct)).Length > 1000)
-        For Each s In {"trending", "greek", "crime"}
-            Dim shelf = Await Catalog.ShelfAsync(s, "", 1, ct)
-            Console.WriteLine($"{s}: {shelf.Count} books, {shelf.Where(Function(x) TextTools.HasGreek(x.Title)).Count()} with a Greek title, {shelf.Where(Function(x) x.Cover > 0).Count()} with a cover")
-            Assert.True(shelf.Count > 10, s)
+        For Each s In {"trending", "greek", "crime", "fantasy", "children"}
+            Dim any1 = Await New BookWalk("", s, "").NextAsync(ct), el = Await New BookWalk("", s, "el").NextAsync(ct)
+            Dim greek = el.Take(20).Where(Function(x) TextTools.HasGreek(x.Title)).Count()
+            Console.WriteLine($"{s}: any {any1.Count}, Greek first {el.Count}, Greek titles in the first 20: {greek}, in all {el.Where(Function(x) TextTools.HasGreek(x.Title)).Count()}: {String.Join(" | ", el.Take(6).Select(Function(x) x.Title))}")
+            Assert.True(any1.Count > 10 AndAlso el.Count > 10, s)
+            Assert.True(greek >= 10, $"{s}: only {greek} Greek titles")
+            If s <> "greek" Then Assert.NotEqual(any1.Take(10).Select(Function(x) x.Id), el.Take(10).Select(Function(x) x.Id))
         Next
+        Dim found = Await New BookWalk("Dostoevsky", "", "el").NextAsync(ct)
+        Console.WriteLine("search: " & String.Join(" | ", found.Take(6).Select(Function(x) x.Title)))
+        Assert.True(TextTools.HasGreek(found(0).Title))
     End Function
 
     <Fact>

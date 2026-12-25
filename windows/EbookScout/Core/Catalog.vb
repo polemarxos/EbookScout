@@ -43,23 +43,19 @@ Public Module Catalog
         Return c
     End Function
 
-    Public Function Address(query As String, language As String, page As Integer) As String
-        Dim u = $"{Site}/search.json?q={Uri.EscapeDataString(query)}&fields={Fields}&limit={PageSize}&page={page}"
+    Public Function Address(query As String, language As String, page As Integer, Optional size As Integer = PageSize) As String
+        Dim u = $"{Site}/search.json?q={Uri.EscapeDataString(query)}&fields={Fields}&limit={size}&page={page}"
         ' With a language Open Library shows the edition in it, when there is one. That gives the translated title.
+        ' It does not change which books come, or their order. BookWalk does that.
         Return u & If(language = "", "", "&lang=" & language)
     End Function
 
-    Public Async Function SearchAsync(text As String, language As String, page As Integer, ct As CancellationToken) As Task(Of List(Of Book))
-        ' A colon or a bracket would be read as a command.
-        Dim q = Regex.Replace(text, "[^\p{L}\p{N}'\- ]+", " ").Trim()
-        If q = "" Then Return New List(Of Book)
-        Return Parse(Await GetAsync(Address(q, If(TextTools.HasGreek(text), "el", language), page), ct).ConfigureAwait(False))
+    Friend Async Function AskAsync(address1 As String, ct As CancellationToken) As Task(Of List(Of Book))
+        Return Parse(Await GetAsync(address1, ct).ConfigureAwait(False))
     End Function
 
-    Public Async Function ShelfAsync(name As String, language As String, page As Integer, ct As CancellationToken) As Task(Of List(Of Book))
-        Dim query = Shelves.First(Function(s) s.Name = name).Query
-        If query = "" Then Return Parse(Await GetAsync($"{Site}/trending/weekly.json?limit={PageSize}&page={page}", ct).ConfigureAwait(False))
-        Return Parse(Await GetAsync(Address(query, If(name = "greek", "el", language), page) & "&sort=readinglog", ct).ConfigureAwait(False))
+    Friend Function TrendingAddress(page As Integer) As String
+        Return $"{Site}/trending/weekly.json?limit={PageSize}&page={page}"
     End Function
 
     ''' <summary>Answers of the search ("docs") and of the trending list ("works").</summary>
@@ -120,3 +116,58 @@ Public Module Catalog
         End Using
     End Function
 End Module
+
+''' <summary>
+''' One shelf or one search, read part by part. With a wished language the books that exist in it come first,
+''' and when there are no more of them all the others follow.
+''' </summary>
+Public Class BookWalk
+    Private Const Big As Integer = 100
+    Private ReadOnly _base, _sort, _language As String, _onlyWished, _trending As Boolean
+    Private _wished As Boolean, _page As Integer
+    Private ReadOnly _seen As New HashSet(Of String)
+    Public Property Ended As Boolean
+
+    Public Sub New(text As String, shelf As String, language As String)
+        If text <> "" Then
+            ' A colon or a bracket would be read as a command.
+            _base = Regex.Replace(text, "[^\p{L}\p{N}'\- ]+", " ").Trim() : _sort = ""
+            Ended = _base = ""
+        Else
+            _base = Catalog.Shelves.First(Function(s) s.Name = shelf).Query : _sort = "&sort=readinglog"
+            If shelf = "greek" Then _base = "" : language = "el" : _onlyWished = True
+            _trending = _base = "" AndAlso Not _onlyWished
+        End If
+        _language = If(language = "" AndAlso TextTools.HasGreek(text), "el", language)
+        _wished = language <> ""
+    End Sub
+
+    ''' <summary>The address of the next part.</summary>
+    Public Function NextAddress() As String
+        If _wished Then Return Catalog.Address((_base & " language:" & If(_language = "el", "gre", "eng")).Trim(), _language, _page + 1, Big) & If(_trending, "&sort=trending", _sort)
+        If _trending Then Return Catalog.TrendingAddress(_page + 1)
+        Return Catalog.Address(_base, _language, _page + 1) & _sort
+    End Function
+
+    ''' <summary>Notes what came and keeps what is new. Of the Greek ones those whose Greek title is known come first.</summary>
+    Public Function Take(l As List(Of Book)) As List(Of Book)
+        Dim size = If(_wished, Big, Catalog.PageSize), last = l.Count < size \ 2
+        Dim fresh = l.Where(Function(b) _seen.Add(b.Id)).ToList()
+        If _wished AndAlso _language = "el" Then fresh = fresh.OrderBy(Function(b) If(TextTools.HasGreek(b.Title), 0, 1)).ToList()
+        _page += 1
+        If last AndAlso _wished AndAlso Not _onlyWished Then
+            _wished = False : _page = 0
+        ElseIf last Then
+            Ended = True
+        End If
+        Return fresh
+    End Function
+
+    Public Async Function NextAsync(ct As CancellationToken) As Task(Of List(Of Book))
+        Dim all As New List(Of Book)
+        While Not Ended AndAlso all.Count < Catalog.PageSize \ 2
+            all.AddRange(Take(Await Catalog.AskAsync(NextAddress(), ct).ConfigureAwait(False)))
+        End While
+        Return all
+    End Function
+End Class

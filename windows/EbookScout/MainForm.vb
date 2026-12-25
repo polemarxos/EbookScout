@@ -22,7 +22,8 @@ Partial Public Class MainForm
     Private WithEvents DownTimer As New System.Windows.Forms.Timer With {.Interval = 1000}
     Private _book As Book
     Private _demo, _closing, _wallBusy, _wallEnd, _wallFailed, _getting As Boolean
-    Private _part, _run As Integer
+    Private _run As Integer
+    Private _walk As BookWalk
     Private _find As CancellationTokenSource
     Private _findError As String = ""
 
@@ -188,20 +189,19 @@ Partial Public Class MainForm
 
     Private Async Function LoadWallAsync(fresh As Boolean) As Task
         If _demo OrElse _closing OrElse (Not fresh AndAlso (_wallBusy OrElse _wallEnd)) Then Return
-        If fresh Then _run += 1 : _part = 0 : _wallEnd = False : grid.Clear() : CloseBook()
-        Dim mine = _run, text = tFind.Text.Trim(), shelf = _set.Shelf
-        _wallBusy = True : _part += 1
+        If fresh Then _run += 1 : _wallEnd = False : _walk = New BookWalk(tFind.Text.Trim(), _set.Shelf, _set.BookLanguage) : grid.Clear() : CloseBook()
+        Dim mine = _run, text = tFind.Text.Trim(), walk = _walk
+        _wallBusy = True
         NameWall(text)
         If grid.Items.Count = 0 Then lWall.Text = L("Loading…", "Φόρτωση…") : lWall.Visible = True : grid.Visible = False
         Dim problem = ""
         Try
-            Dim l1 = If(text <> "", Await Catalog.SearchAsync(text, _set.BookLanguage, _part, CancellationToken.None), Await Catalog.ShelfAsync(shelf, _set.BookLanguage, _part, CancellationToken.None))
+            Dim l1 = Await walk.NextAsync(CancellationToken.None)
             If mine <> _run OrElse _closing Then Return
-            _wallEnd = l1.Count < Catalog.PageSize \ 2
+            _wallEnd = walk.Ended
             grid.Add(l1)
         Catch ex As Exception When TypeOf ex Is Net.Http.HttpRequestException OrElse TypeOf ex Is OperationCanceledException OrElse TypeOf ex Is Text.Json.JsonException
             If mine <> _run OrElse _closing Then Return
-            _part -= 1
             problem = L("Open Library does not answer. It is tried again by itself in half a minute.", "Το Open Library δεν απαντά. Γίνεται νέα προσπάθεια μόνη της σε μισό λεπτό.")
             DebugLog.Write("catalogue", ex.Message)
         Finally
@@ -213,7 +213,7 @@ Partial Public Class MainForm
     End Function
 
     Private Sub NameWall(text As String)
-        lPage.Text = If(text <> "", L("Results", "Αποτελέσματα"), ShelfName(_set.Shelf))
+        lPage.Text = If(text <> "", L("Results", "Αποτελέσματα"), ShelfName(_set.Shelf)) & If(_set.BookLanguage = "" OrElse (text = "" AndAlso _set.Shelf = "greek"), "", If(_set.BookLanguage = "el", L(" · Greek first", " · πρώτα ελληνικά"), L(" · English first", " · πρώτα αγγλικά")))
         bDirect.Visible = text <> ""
         bDirect.Text = L("Search my indexers for exactly this", "Ψάξε ακριβώς αυτό στους indexers")
     End Sub
