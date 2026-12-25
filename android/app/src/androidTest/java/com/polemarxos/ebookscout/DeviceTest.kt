@@ -69,7 +69,7 @@ class DeviceTest {
     @Test fun aBookOutOfATorrent() = runBlocking {
         if (android.os.Build.VERSION.SDK_INT == 29) InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("pm grant ${app.packageName} ${android.Manifest.permission.WRITE_EXTERNAL_STORAGE}").use { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes() }
         val want = epub("<p>" + "Το κάστρο ήταν σκοτεινό και κανείς δεν μιλούσε. ".repeat(200) + "</p>")
-        val files = listOf("Dracula.epub" to want, "Frankenstein.epub" to epub("the monster and the doctor"), "setup.exe" to "MZ".toByteArray())
+        val files = listOf("Dracula.epub" to want, "Frankenstein.epub" to epub(java.util.Base64.getEncoder().encodeToString(ByteArray(60_000).also { java.util.Random(5).nextBytes(it) })), "setup.exe" to "MZ".toByteArray())
         val whole = files.map { it.second }.reduce { a, b -> a + b }; val piece = 16384
         val sha = MessageDigest.getInstance("SHA-1")
         val hashes = (whole.indices step piece).map { sha.digest(whole.copyOfRange(it, minOf(it + piece, whole.size))) }.reduce { x, y -> x + y }
@@ -88,6 +88,7 @@ class DeviceTest {
             val f = File(end.file)
             assertTrue(end.file, f.path.endsWith((if (Downloads.own) "/Books" else "/Download/EbookScout") + "/Bram Stoker - Dracula.epub") && f.readBytes().contentEquals(want))
             assertFalse(File(end.folder, ".ebookscout-${end.id}").exists())
+            assertFalse("$asked", "setup.exe" in asked)
             // an app that reads books gets it through this address
             androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".files", f).let { u -> app.contentResolver.openInputStream(u)!!.use { assertEquals(want.size, it.readBytes().size) } }
             // a book that is not surely in it: the reader is asked, and only books are offered
@@ -97,7 +98,6 @@ class DeviceTest {
             Downloads.take(ask, ask.choices.first { it.name == "Frankenstein.epub" })
             val two = wait(b.id) { it.state == Load.DONE }
             assertEquals(two.toString(), "Frankenstein.epub", File(two.file).name)
-            assertFalse("setup.exe" in asked)
             Downloads.remove(end, true); Downloads.remove(two, true); delay(1500)
             assertFalse(f.exists())
         }

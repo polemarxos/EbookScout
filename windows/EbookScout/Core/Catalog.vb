@@ -31,10 +31,17 @@ Public Module Catalog
         Try
             Dim wait = _last.AddSeconds(1) - Date.UtcNow
             If wait > TimeSpan.Zero Then Await Task.Delay(wait, ct).ConfigureAwait(False)
-            Using r = Await Web.GetAsync(url, ct).ConfigureAwait(False)
-                r.EnsureSuccessStatusCode()
-                Return Await r.Content.ReadAsStringAsync(ct).ConfigureAwait(False)
-            End Using
+            ' It is overloaded now and then for a moment, and answers the next time.
+            For i = 1 To 3
+                Using r = Await Web.GetAsync(url, ct).ConfigureAwait(False)
+                    If i = 3 OrElse (CInt(r.StatusCode) < 500 AndAlso r.StatusCode <> Net.HttpStatusCode.TooManyRequests) Then
+                        r.EnsureSuccessStatusCode()
+                        Return Await r.Content.ReadAsStringAsync(ct).ConfigureAwait(False)
+                    End If
+                End Using
+                Await Task.Delay(i * 2000, ct).ConfigureAwait(False)
+            Next
+            Return ""
         Finally
             _last = Date.UtcNow
             Gate.Release()

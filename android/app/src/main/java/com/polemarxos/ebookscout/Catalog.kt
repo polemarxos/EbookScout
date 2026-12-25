@@ -36,11 +36,20 @@ object Catalog {
     // Open Library asks programs to say who they are, and to ask no more than once a second. Pictures by their number have no such limit.
     private suspend fun get(url: String): String = gate.withLock {
         delay(last + 1000 - System.currentTimeMillis())
-        try {
+        // It is overloaded now and then for a moment, and answers the next time.
+        for (i in 1..2) try { return@withLock once(url) } catch (_: Busy) { delay(i * 2000L) }
+        once(url)
+    }
+
+    private class Busy(m: String) : IOException(m)
+
+    private suspend fun once(url: String): String {
+        return try {
             val u = NetEngine.route(url)
             runInterruptible(Dispatchers.IO) {
                 val c = (URL(u).openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 40_000; setRequestProperty("User-Agent", AGENT) }
                 try {
+                    if (c.responseCode >= 500 || c.responseCode == 429) throw Busy("HTTP ${c.responseCode}")
                     if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
                     c.inputStream.use { String(it.readBytes()) }
                 } finally { c.disconnect() }
