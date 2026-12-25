@@ -24,7 +24,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          function Check($ok, $what) { "$(if ($ok) { 'ok ' } else { 'BAD' }) $what"; if (-not $ok) { Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 40; throw $what } }
+          function Check($ok, $what) { "$(if ($ok) { 'ok ' } else { 'BAD' }) $what"; if (-not $ok) { Get-Content $log -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch 'system/status|covers\.openlibrary' } | Select-Object -First 200; throw $what } }
           function Wait-Until($seconds, $test) { foreach ($i in 1..$seconds) { if (& $test) { return $true }; Start-Sleep 1 }; return $false }
           $new = (gh api repos/$env:GITHUB_REPOSITORY/releases/latest --jq .tag_name).TrimStart('v')
           gh release download "v$new" -p EbookScout-win-x64.zip -D new
