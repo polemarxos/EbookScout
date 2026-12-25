@@ -150,6 +150,8 @@ Public Module NetEngine
         If Token = "" Then Token = NewToken()
         If Not File.Exists(ExePath) Then Throw New NetException("missing", ExePath)
         Dim psi As New ProcessStartInfo(ExePath) With {.UseShellExecute = False, .CreateNoWindow = True, .RedirectStandardInput = True, .RedirectStandardOutput = True, .StandardInputEncoding = New UTF8Encoding(False)}
+        ' From a web source it would otherwise read up to 64 MB more than the book.
+        psi.Environment("TORRENT_WEBSEED_REQUEST_CHUNK_SIZE") = "1048576"
         Dim cfg As New JsonObject From {
             {"token", Token}, {"mode", {"direct", "interface", "wireguard"}(CInt(newMode))}, {"interface", card}, {"dns", DnsOf(card)},
             {"wireguard", If(newMode = NetMode.WireGuard, wireGuard, "")}, {"proxyPort", port}, {"detach", detach}, {"log", If(DebugLog.Enabled AndAlso DebugLog.Folder <> "", Path.Combine(DebugLog.Folder, log & ".log"), "")}}

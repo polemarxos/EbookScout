@@ -60,7 +60,7 @@ object NetEngine {
             folder.deleteRecursively(); folder.mkdirs()
             val token = UUID.randomUUID().toString().replace("-", "")
             val p = try {
-                ProcessBuilder(program).directory(folder).redirectError(File("/dev/null")).apply { environment()["TMPDIR"] = folder.path; environment()["HOME"] = folder.path }.start()
+                ProcessBuilder(program).directory(folder).redirectError(File("/dev/null")).apply { environment()["TMPDIR"] = folder.path; environment()["TORRENT_WEBSEED_REQUEST_CHUNK_SIZE"] = "1048576"; environment()["HOME"] = folder.path }.start()
             } catch (e: IOException) { throw NetException("start", e.message ?: "") }
             try {
                 val c = JSONObject().put("token", token).put("data", folder.path).put("mode", if (on) "wireguard" else "direct").put("wireguard", wireGuard).put("log", DebugLog.engineFile())

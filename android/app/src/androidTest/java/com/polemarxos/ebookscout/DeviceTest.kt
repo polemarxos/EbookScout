@@ -88,7 +88,7 @@ class DeviceTest {
             val f = File(end.file)
             assertTrue(end.file, f.path.endsWith((if (Downloads.own) "/Books" else "/Download/EbookScout") + "/Bram Stoker - Dracula.epub") && f.readBytes().contentEquals(want))
             assertFalse(File(end.folder, ".ebookscout-${end.id}").exists())
-            assertFalse("$asked", "setup.exe" in asked)
+            assertEquals(listOf(f.name), File(end.folder).list()!!.toList())
             // an app that reads books gets it through this address
             androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".files", f).let { u -> app.contentResolver.openInputStream(u)!!.use { assertEquals(want.size, it.readBytes().size) } }
             // a book that is not surely in it: the reader is asked, and only books are offered
