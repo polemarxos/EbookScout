@@ -8,6 +8,8 @@ import java.util.zip.ZipFile
 
 /** In which language a finished book really is, from what is written in it and not from its name. */
 object BookLanguage {
+    private val english = setOf("the", "and", "of", "was", "that", "with", "his", "her")
+
     /** "el", "en", "other", or "?" when it can't be told (a scanned PDF, a comic). */
     fun ofFile(f: File): String = try {
         when (f.extension.lowercase()) {
@@ -44,8 +46,10 @@ object BookLanguage {
         if (greek * 10 > all * 4) return "el"
         if (others * 2 > all) return "other"
         // In English text about one word in ten is one of these, in other languages almost none.
-        val words = Regex("\\p{L}+").findAll(t).toList(); val english = setOf("the", "and", "of", "was", "that", "with", "his", "her")
-        return if (words.count { it.value.lowercase() in english } * 100 > words.size * 5) "en" else "other"
+        // Counted by hand: Regex.findAll copies the whole text again for every word on Android.
+        var words = 0; var hits = 0; var from = -1
+        for (i in 0..t.length) if (i < t.length && t[i].isLetter()) { if (from < 0) from = i } else if (from >= 0) { words++; if (i - from <= 4 && t.substring(from, i).lowercase() in english) hits++; from = -1 }
+        return if (hits * 100 > words * 5) "en" else "other"
     }
 
     // The number of the language that Windows uses is in the first record: 8 is Greek, 9 is English.

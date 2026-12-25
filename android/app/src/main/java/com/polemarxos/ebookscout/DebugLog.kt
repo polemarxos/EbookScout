@@ -97,7 +97,7 @@ object DebugLog {
     suspend fun share(c: Context, about: String): Intent = withContext(Dispatchers.IO) {
         val out = File(File(c.cacheDir, "downloads").apply { mkdirs() }, "EbookScout-phone-log.zip")
         ZipOutputStream(out.outputStream()).use { z ->
-            fun put(name: String, text: String) { z.putNextEntry(ZipEntry(name)); z.write(clean(text).toByteArray()); z.closeEntry() }
+            fun put(name: String, text: String) { z.putNextEntry(ZipEntry(name)); text.lineSequence().forEach { z.write((clean(it) + "\n").toByteArray()) }; z.closeEntry() }
             put("about.txt", "EbookScout ${version(c)}\nAndroid ${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}, ${Build.SUPPORTED_ABIS.joinToString()}\n$about\n")
             dir?.listFiles()?.sorted()?.forEach { f -> try { put(f.name, f.readText().takeLast(4_000_000)) } catch (_: IOException) { } }
             try {

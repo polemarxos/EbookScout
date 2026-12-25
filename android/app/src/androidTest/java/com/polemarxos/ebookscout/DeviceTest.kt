@@ -140,6 +140,17 @@ class DeviceTest {
         server.close()
     }
 
+    /** A thick book must not fill the memory of the phone while its language is read. */
+    @Test fun aThickBookIsReadLightly() {
+        val f = File(app.cacheDir, "thick.epub"); f.writeBytes(epub("<p>" + "the cat and the dog that was with his hat of straw. ".repeat(20_000) + "</p>"))
+        fun kb() = android.os.Debug.MemoryInfo().also { android.os.Debug.getMemoryInfo(it) }.totalPss
+        val before = kb(); val began = System.nanoTime()
+        assertEquals("en", BookLanguage.ofFile(f))
+        val more = (kb() - before) / 1024
+        android.util.Log.i("EbookScoutTest", "a thick book: ${(System.nanoTime() - began) / 1_000_000} ms, $more MB more, ${kb() / 1024} MB in all")
+        assertTrue("$more MB", more < 60); f.delete()
+    }
+
     /** The covers of a whole shelf, the way the app loads them, and again from the phone. */
     @Test fun coversComeQuickly() = runBlocking {
         NetEngine.setUp(app); NetEngine.use("")
