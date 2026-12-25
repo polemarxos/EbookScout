@@ -33,6 +33,15 @@ class ScreensTest {
         File(out).mkdirs(); File(out, "$name-$tag.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** A dialog is a window of its own. */
+    private fun dialog(text: Int, name: String) {
+        rule.waitForIdle(); rule.onNodeWithText(rule.activity.getString(text)).assertExists()
+        val out = System.getProperty("shots").orEmpty(); if (out.isEmpty()) return
+        val v = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(b))
+        File(out).mkdirs(); File(out, "$name-$tag.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     private fun show(m: AppModel, p: Page = Page.BOOKS) = rule.activity.runOnUiThread { rule.activity.setContentView(ComposeView(rule.activity).apply { setContent { App(m, first = p) } }) }
 
     private fun demo(el: Boolean): AppModel {
@@ -67,6 +76,9 @@ class ScreensTest {
         rule.activity.runOnUiThread { m.open(m.wall[0]) }; shot("book")
         rule.onNodeWithText("Bram Stoker - Dracula (1897) [EPUB]", substring = true).performScrollTo(); shot("book2")
         rule.activity.runOnUiThread { m.close(); m.server = null; m.link = Link.NONE }; shot("first")
+        rule.activity.runOnUiThread { m.offer = Computer("HOME-PC", "192.168.1.10", 9896, 9997, false) }; dialog(R.string.fi_offer, "offer")
+        rule.activity.runOnUiThread { m.offer = null; m.digits = "407215" }; dialog(R.string.fi_digits, "digits"); rule.activity.runOnUiThread { m.digits = null }
+        rule.activity.runOnUiThread { m.computers.clear(); m.computers.add(Computer("HOME-PC", "192.168.1.10", 9896, 9997, false)); m.searched = true }; show(m, Page.CONNECT); shot("found"); rule.activity.runOnUiThread { m.computers.clear() }; shot("notfound"); rule.activity.runOnUiThread { m.searched = false }; show(m)
         rule.activity.runOnUiThread { m.server = Server("http://192.168.1.10:9896", "k"); m.link = Link.OK }
         show(m, Page.MINE); shot("mine")
         rule.activity.runOnUiThread { m.listening = Downloads.items.last() }; shot("listen"); rule.activity.runOnUiThread { m.listening = null }

@@ -86,18 +86,43 @@ jobs:
           Run-Setup $setup '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER'
           Check (Test-Path "$app\EbookScout.exe") 'installed for this user'
           Check ((Entry).DisplayVersion -eq $v) 'in the list of programs'
-          # it runs from there, sets its Prowlarr up, and lets a phone of the home in
+          # it runs from there, sets its Prowlarr up, and is found by a phone that nobody told about it
           New-Item -ItemType Directory "$app\data" -Force | Out-Null
-          '{"Language":"en","AutoUpdate":false,"PhonesOn":true,"Shelf":"classics"}' > "$app\data\ebookscout.json"
+          '{"Language":"en","AutoUpdate":false,"FirewallAsked":true,"Shelf":"classics"}' > "$app\data\ebookscout.json"
           Start-Process "$app\EbookScout.exe"
           $log = "$app\data\logs\ebookscout.log"
           foreach ($i in 1..120) { Start-Sleep 2; if ((Test-Path $log) -and (Select-String -Quiet 'answers phones on port' $log)) { break } }
           Check (Select-String -Quiet 'answers phones on port' $log) 'starts, with its Prowlarr, and answers phones'
           $c = ([xml](Get-Content "$app\tools\Prowlarr-data\config.xml")).Config
           $ip = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.PrefixOrigin -eq 'Dhcp' } | Select-Object -First 1).IPAddress
-          Check ((Invoke-RestMethod "http://${ip}:$($c.Port)/api/v1/system/status" -Headers @{ 'X-Api-Key' = $c.ApiKey }).version) 'Prowlarr answers the home network with its key'
           $f = [Text.Encoding]::UTF8.GetString((Invoke-WebRequest "http://${ip}:9997/find" -Method Post -Body '{"ebookscout":"find","x":"12345678"}').Content) | ConvertFrom-Json
           Check ($f.server -eq $c.Port -and $f.sync -eq 9997) 'a phone finds it'
+          $udp = [Net.Sockets.UdpClient]::new(); $udp.Client.ReceiveTimeout = 5000
+          $q = [Text.Encoding]::UTF8.GetBytes('{"ebookscout":"find","x":"12345678"}'); $udp.Send($q, $q.Length, $ip, 9996) | Out-Null
+          $from = [Net.IPEndPoint]::new([Net.IPAddress]::Any, 0)
+          Check ([Text.Encoding]::UTF8.GetString($udp.Receive([ref]$from)).Contains('"here"')) 'also with a call into the network'
+          $open = { try { [bool](Invoke-RestMethod "http://${ip}:$($c.Port)/api/v1/system/status" -Headers @{ 'X-Api-Key' = $c.ApiKey } -TimeoutSec 5).version } catch { $false } }
+          Check (-not (& $open)) 'Prowlarr is closed to the home before a phone was allowed'
+          $env:EBOOKSCOUT_ASK = 9997; $env:EBOOKSCOUT_HOME = $ip
+          $t = Start-Process dotnet -ArgumentList 'test','windows/tests/EbookScout.Tests','-c','Release','--no-build','--filter','FullyQualifiedName~TheRunningAppAllowsAPhone' -PassThru -NoNewWindow
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          $A = [Windows.Automation.AutomationElement]
+          $say = [Windows.Automation.PropertyCondition]::new($A::NameProperty, 'Allow')
+          $pressed = $false
+          foreach ($i in 1..60) {
+            $b = $null
+            foreach ($w in $A::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) { if ($w.Current.Name -eq 'EbookScout' -or $w.Current.Name -like 'EbookScout*') { $b = $w.FindFirst('Descendants', $say); if ($b) { break } } }
+            if ($b) {
+              Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+              $r = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = [Drawing.Bitmap]::new($r.Width, $r.Height); [Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $bmp.Size); $bmp.Save("$pwd\shots\allow.png")
+              $b.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); $pressed = $true; break
+            }
+            Start-Sleep 1
+          }
+          Check $pressed 'it asks the person about the phone'
+          Check ($t.WaitForExit(120000) -and $t.ExitCode -eq 0) 'after Allow the phone gets the key, and Prowlarr answers it'
+          Check (& $open) 'Prowlarr is open to the home now'
+          Remove-Item Env:EBOOKSCOUT_ASK
           Check (-not (Select-String -Quiet 'UNEXPECTED' $log)) 'nothing unexpected'
           # another Prowlarr of the computer stays when the Setup and the uninstaller end ours
           Copy-Item -Recurse "$app\tools\Prowlarr" "$env:RUNNER_TEMP\Other"; New-Item -ItemType Directory "$env:RUNNER_TEMP\OtherData" | Out-Null

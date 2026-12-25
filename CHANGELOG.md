@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- **The phone finds the computer by itself.** Open EbookScout on both: the phone asks "Is this your computer?", both show the same number, and you press Allow on the computer. The QR code and the four digits are still there.
+- When the router gives the computer another address, or the computer does not know the phone any more, the phone finds it again and asks.
+- Windows: EbookScout asks once whether phones may find this computer. Prowlarr opens to the home network only after you allowed a phone. "Stop phone access" ends everything.
+
 ## 1.0.0
 
 First release, for Windows and Android.

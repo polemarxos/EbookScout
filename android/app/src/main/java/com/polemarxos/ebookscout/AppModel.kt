@@ -161,6 +161,14 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     val computers = mutableStateListOf<Computer>()
     var finding by mutableStateOf(false)
     var searched by mutableStateOf(false)
+    /** Asks "is this your computer?" once, when one was found by itself. */
+    var offer by mutableStateOf<Computer?>(null)
+    /** The six digits while the computer waits for an answer; "" = still connecting. */
+    var digits by mutableStateOf<String?>(null)
+    private var offered = false
+    private var seeking: Job? = null
+    private var pairJob: Job? = null
+    private var pairTurn = 0
     private var linkJob: Job? = null
     private var followed = 0L
     private var awake = false
@@ -197,7 +205,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    fun forget() { linkJob?.cancel(); server = null; peer = null; link = Link.NONE; linkText = ""; results.clear(); prefs.edit().remove("url").remove("key").remove("peer").remove("peerKey").apply() }
+    /** Who disconnects is not asked again at once. The button on the page of the computer still finds it. */
+    fun forget() { offered = true; linkJob?.cancel(); server = null; peer = null; link = Link.NONE; linkText = ""; results.clear(); prefs.edit().remove("url").remove("key").remove("peer").remove("peerKey").apply() }
 
     fun look() {
         if (finding || offline) return
@@ -205,14 +214,55 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { try { val l = Finder.find(peer?.key ?: ""); computers.clear(); computers.addAll(l) } finally { finding = false; searched = true } }
     }
 
+    /**
+     * Without a computer the app keeps looking while it is open, until one was offered. One try is not enough: the Wi-Fi may
+     * still connect, or EbookScout is opened on the computer only afterwards. Every address is asked only now and then.
+     */
+    private fun lookByItself() {
+        if (offline || server != null || offered || seeking?.isActive == true) return
+        seeking = viewModelScope.launch {
+            var n = 0
+            while (awake && server == null && !offered) {
+                if (Lan.home() && !finding && !codeBusy && digits == null) {
+                    val l = Finder.find("", knocks = n % 4 == 0)
+                    if (!awake || server != null || digits != null || codeBusy) { delay(3000); continue }
+                    l.firstOrNull { it.sync > 0 }?.let { offered = true; computers.clear(); computers.addAll(l); offer = it }
+                    n++
+                }
+                delay(if (n < 8) 6_000 else 30_000)
+            }
+        }
+    }
+
+    /** Both screens show the same six digits, and the person says yes on the computer. */
+    fun join(c: Computer, done: () -> Unit = {}) {
+        offer = null; digits = ""
+        val turn = ++pairTurn
+        pairJob?.cancel()
+        pairJob = viewModelScope.launch {
+            try {
+                val t = Finder.pair(c) { viewModelScope.launch { if (turn == pairTurn && digits != null) digits = it } }
+                if (turn != pairTurn) return@launch
+                if (t == null) message = text(R.string.fi_no) else if (take(t)) { message = text(R.string.fi_yes, c.name); done() } else throw IOException("code")
+            } catch (e: CancellationException) { throw e } catch (_: PairBusy) { message = text(R.string.fi_busy) } catch (_: OldComputer) { message = text(R.string.fi_old) } catch (e: IOException) {
+                DebugLog.error("home", "connecting to ${c.address}", e); message = text(R.string.fi_failed); offered = false
+            } finally { if (turn == pairTurn) digits = null }
+            lookByItself()
+        }
+    }
+    fun stopJoin() { pairTurn++; pairJob?.cancel(); digits = null }
+
     /** The router can give the computer another address. Only one that proves it has our key is followed by itself. */
     private fun follow() {
-        val p = peer ?: return; val s = server ?: return
+        val p = peer; val s = server ?: return
         if (finding || !awake || !Lan.home() || System.currentTimeMillis() - followed < 45_000) return
         followed = System.currentTimeMillis(); finding = true
         viewModelScope.launch {
             try {
-                val c = Finder.find(p.key).firstOrNull { it.trusted } ?: return@launch
+                val l = Finder.find(p?.key ?: "")
+                val c = l.firstOrNull { it.trusted && it.sync > 0 }
+                // It may be the same computer after "Stop phone access" or a new installation: only the person can say so.
+                if (p == null || c == null) { if (p != null && link == Link.ERROR && !offered && l.none { it.trusted }) l.firstOrNull { it.sync > 0 }?.let { offered = true; offer = it }; return@launch }
                 val now = "${c.address}:${c.sync}"
                 if (now != p.address) { DebugLog.write("home", "the computer is now at $now"); peer = Peer(now, p.key); prefs.edit().putString("peer", now).apply() }
                 if (c.server > 0) Server("http://${c.address}:${c.server}", s.key).let { if (it != s) connect(it) }
@@ -350,12 +400,13 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         swept = true
         lookForUpdate(false); UpdateWorker.plan(ctx, choices.autoUpdate)
         if (server != null && link != Link.OK && link != Link.BUSY) connect()
+        lookByItself()
         if (!wallBusy && (walk == null || wallError)) loadWall(true)
         Downloads.start()
     }
     fun sleep() { awake = false }
 
-    fun about() = listOf("server ${server?.url ?: "none"} · $linkText", "computer ${peer?.address ?: "none"}", "WireGuard $wgOn up $netUp · VPN on the phone ${Lan.vpn()} · home network ${Lan.home()}",
+    fun about() = listOf("server ${server?.url ?: "none"} · $linkText", "computer ${peer?.address ?: "none"} · found " + computers.joinToString { "${it.name} ${it.address}" }, "WireGuard $wgOn up $netUp · VPN on the phone ${Lan.vpn()} · home network ${Lan.home()}",
         "downloads " + Downloads.items.joinToString { "${it.state} ${it.percent}% ${it.code} ${it.detail}" }).joinToString("\n")
 
     fun explain(e: Exception): String = when (e) {

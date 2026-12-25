@@ -47,7 +47,7 @@
     <string name="b_way">Κατεβαίνει</string>
     <string name="b_greek">Και στα ελληνικά</string>
     <string name="cc_title">Σύνδεσε τον υπολογιστή σου</string>
-    <string name="cc_text">Για αναζήτηση και λήψη, το κινητό χρησιμοποιεί το EbookScout του υπολογιστή.</string>
+    <string name="cc_text">Άνοιξε το EbookScout στον υπολογιστή, στο ίδιο Wi-Fi. Το κινητό τον βρίσκει μόνο του και ψάχνει μέσα από αυτόν.</string>
     <string name="l_none">Άγνωστη γλώσσα</string>
     <string name="l_el">Ελληνικά</string>
     <string name="l_en">Αγγλικά</string>
@@ -106,7 +106,7 @@
     <string name="connecting">Σύνδεση…</string>
     <string name="connected">Prowlarr %1$s · %2$d indexers</string>
     <string name="no_indexers">Το Prowlarr %1$s δεν έχει indexers ακόμα. Στο EbookScout του υπολογιστή πάτησε «Προσθήκη indexers».</string>
-    <string name="co_how">Στο EbookScout του υπολογιστή πάτησε «Σύνδεση κινητού». Δείχνει τέσσερα ψηφία και ένα QR. Οι δύο συσκευές πρέπει να είναι στο ίδιο δίκτυο του σπιτιού, και το EbookScout να μένει ανοιχτό στον υπολογιστή.</string>
+    <string name="co_how">Ή πάτησε «Σύνδεση κινητού» στο EbookScout του υπολογιστή. Δείχνει τέσσερα ψηφία και ένα QR.</string>
     <string name="co_type">Γράψε τα 4 ψηφία</string>
     <string name="co_digits">4 ψηφία</string>
     <string name="co_address">Διεύθυνση του υπολογιστή</string>
@@ -114,7 +114,17 @@
     <string name="co_wrong">Αυτά τα ψηφία δεν είναι σωστά.</string>
     <string name="co_gone">Ο υπολογιστής δεν δείχνει έγκυρα ψηφία τώρα. Πάτησε εκεί «Σύνδεση κινητού» ή «Νέος κωδικός».</string>
     <string name="fi_yes">Συνδέθηκε με %1$s</string>
-    <string name="fi_failed">Ο υπολογιστής δεν απάντησε. Στον υπολογιστή πάτησε «Δεν συνδέεται».</string>
+    <string name="fi_find">Βρες τον υπολογιστή μου</string>
+    <string name="fi_looking">Αναζήτηση στο δίκτυο του σπιτιού…</string>
+    <string name="fi_none">Ο υπολογιστής δεν βρέθηκε. Είναι ανοιχτό εκεί το EbookScout, στο ίδιο Wi-Fi; Αν είναι, πάτησε στον υπολογιστή «Σύνδεση κινητού» και μετά «Δεν συνδέεται».</string>
+    <string name="fi_ours">ο υπολογιστής σου</string>
+    <string name="fi_offer">Είναι αυτός ο υπολογιστής σου;</string>
+    <string name="fi_offer_text">Βρέθηκε το EbookScout στον υπολογιστή %1$s (%2$s). Να συνδεθεί;</string>
+    <string name="fi_digits">Κοίτα τον υπολογιστή. Αν δείχνει τον ίδιο αριθμό, πάτησε εκεί «Επιτρέπεται».</string>
+    <string name="fi_no">Ο υπολογιστής δεν το επέτρεψε.</string>
+    <string name="fi_old">Ενημέρωσε πρώτα το EbookScout στον υπολογιστή.</string>
+    <string name="fi_busy">Ο υπολογιστής είναι απασχολημένος με άλλη προσπάθεια. Περίμενε μισό λεπτό.</string>
+    <string name="fi_failed">Ο υπολογιστής δεν απάντησε. Δοκίμασε ξανά. Αν συνεχίσει, πάτησε στον υπολογιστή «Σύνδεση κινητού» και μετά «Δεν συνδέεται».</string>
     <string name="bad_code">Αυτός δεν είναι κωδικός του EbookScout.</string>
     <string name="pair_ask">Σύνδεση σε αυτόν τον διακομιστή;\n%1$s</string>
     <string name="forget">Αποσύνδεση</string>

@@ -47,7 +47,7 @@
     <string name="b_way">On its way</string>
     <string name="b_greek">Also in Greek</string>
     <string name="cc_title">Connect your computer</string>
-    <string name="cc_text">To search and download, the phone uses EbookScout on your computer.</string>
+    <string name="cc_text">Open EbookScout on your computer, on the same Wi-Fi. The phone finds it by itself and searches through it.</string>
     <string name="l_none">Language unknown</string>
     <string name="l_el">Greek</string>
     <string name="l_en">English</string>
@@ -106,7 +106,7 @@
     <string name="connecting">Connecting…</string>
     <string name="connected">Prowlarr %1$s · %2$d indexers</string>
     <string name="no_indexers">Prowlarr %1$s has no indexers yet. In EbookScout on the computer press Add indexers.</string>
-    <string name="co_how">In EbookScout on the computer press Connect phone. It shows four digits and a QR code. Both devices must be on the same home network, and EbookScout has to stay open on the computer.</string>
+    <string name="co_how">Or press Connect phone in EbookScout on the computer. It shows four digits and a QR code.</string>
     <string name="co_type">Type the 4 digits</string>
     <string name="co_digits">4 digits</string>
     <string name="co_address">Address of the computer</string>
@@ -114,7 +114,17 @@
     <string name="co_wrong">These digits are not right.</string>
     <string name="co_gone">The computer shows no valid digits now. Press Connect phone there, or New code.</string>
     <string name="fi_yes">Connected to %1$s</string>
-    <string name="fi_failed">The computer did not answer. On the computer press It doesn\'t connect.</string>
+    <string name="fi_find">Find my computer</string>
+    <string name="fi_looking">Looking in the home network…</string>
+    <string name="fi_none">The computer was not found. Is EbookScout open there, on the same Wi-Fi? If it is, press Connect phone on the computer and then It doesn\'t connect.</string>
+    <string name="fi_ours">your computer</string>
+    <string name="fi_offer">Is this your computer?</string>
+    <string name="fi_offer_text">EbookScout was found on %1$s (%2$s). Connect to it?</string>
+    <string name="fi_digits">Look at the computer. If it shows the same number, press Allow there.</string>
+    <string name="fi_no">The computer did not allow it.</string>
+    <string name="fi_old">Update EbookScout on the computer first.</string>
+    <string name="fi_busy">The computer is busy with another try. Wait half a minute.</string>
+    <string name="fi_failed">The computer did not answer. Try again. If it goes on, press Connect phone on the computer and then It doesn\'t connect.</string>
     <string name="bad_code">This is not a code of EbookScout.</string>
     <string name="pair_ask">Connect to this server?\n%1$s</string>
     <string name="forget">Disconnect</string>

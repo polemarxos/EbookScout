@@ -105,12 +105,14 @@ Public Module Firewall
         End Try
     End Function
 
-    ''' <summary>Once, before anything listens: then Windows does not ask its own, less clear question.</summary>
-    Public Async Function OfferAsync(owner As Form, s As Settings) As Task
-        If Not s.PhonesOn OrElse Await IsOpenAsync() Then Return
-        If owner.IsDisposed Then Return
-        If MessageBox.Show(owner, L("EbookScout opens Prowlarr to the devices of your home, so that your phone finds it by itself." & vbCrLf & vbCrLf & "For your phone to reach this computer, the Windows firewall must let them in. This is only for your home network, and Windows will ask for your permission." & vbCrLf & vbCrLf & "Do it now?",
-                             "Το EbookScout ανοίγει το Prowlarr στις συσκευές του σπιτιού, για να το βρίσκει μόνο του το κινητό σου." & vbCrLf & vbCrLf & "Για να φτάνει το κινητό σε αυτόν τον υπολογιστή, πρέπει να το αφήνει το τείχος προστασίας των Windows. Ισχύει μόνο για το δίκτυο του σπιτιού, και τα Windows θα ζητήσουν την άδειά σου." & vbCrLf & vbCrLf & "Να γίνει τώρα;"),
-                           "EbookScout", MessageBoxButtons.YesNo, MessageBoxIcon.Question) = DialogResult.Yes Then Await OpenAsync()
+    ''' <summary>Before anything listens: then Windows does not ask its own, less clear question. False when the person said no.</summary>
+    Public Async Function OfferAsync(owner As Form) As Task(Of Boolean)
+        If Await IsOpenAsync() Then Return True
+        If owner.IsDisposed Then Return False
+        If MessageBox.Show(owner, L("Do you want your phone to find this computer by itself?" & vbCrLf & vbCrLf & "The Windows firewall must let the devices of your home network reach EbookScout. Windows will ask for your permission." & vbCrLf & vbCrLf & "A phone connects only after you allow it here.",
+                             "Θέλεις το κινητό σου να βρίσκει μόνο του αυτόν τον υπολογιστή;" & vbCrLf & vbCrLf & "Το τείχος προστασίας των Windows πρέπει να αφήνει τις συσκευές του σπιτιού να φτάνουν στο EbookScout. Τα Windows θα ζητήσουν την άδειά σου." & vbCrLf & vbCrLf & "Ένα κινητό συνδέεται μόνο αφού το επιτρέψεις εδώ."),
+                           "EbookScout", MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Return False
+        Await OpenAsync()
+        Return True
     End Function
 End Module

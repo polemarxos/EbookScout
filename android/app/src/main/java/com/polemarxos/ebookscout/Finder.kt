@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import org.json.JSONException
@@ -156,6 +157,11 @@ object Finder {
         } finally { c.disconnect() }
     }
 
+    fun digits(phone: ByteArray, computer: ByteArray): String {
+        val h = MessageDigest.getInstance("SHA-256").digest("digits".toByteArray() + phone + computer)
+        return "%06d".format(((h[0].toLong() and 255 shl 24) or (h[1].toLong() and 255 shl 16) or (h[2].toLong() and 255 shl 8) or (h[3].toLong() and 255)) % 1_000_000)
+    }
+
     fun codeProof(key: String, digits: String) = proof(key, "code|$digits")
 
     /** Connects with the four digits that the computer shows. They never travel: only the proof that this side knows them does. */
@@ -175,8 +181,38 @@ object Finder {
         } catch (e: JSONException) { throw IOException(e) } catch (e: GeneralSecurityException) { throw IOException(e) } catch (e: IllegalArgumentException) { throw IOException(e) }
     }
 
+    /**
+     * Connects without a QR code. Both screens show the same six digits; the person compares them and says yes on the
+     * computer. Returns the text of the QR code, null when the answer was no.
+     */
+    suspend fun pair(c: Computer, show: (String) -> Unit): String? = withContext(Dispatchers.IO) {
+        val b64 = Base64.getEncoder()
+        val mine = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+        val my = mine.public.encoded; val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val promise = MessageDigest.getInstance("SHA-256").digest(my + salt).joinToString("") { "%02x".format(it) }
+        val base = "http://${c.address}:${c.sync}"
+        val (code, a) = post("$base/pair1", JSONObject().put("n", Build.MODEL ?: "Android").put("c", promise).toString().toByteArray(), 10_000)
+        if (code == 429) throw PairBusy()
+        if (code == 404) throw OldComputer()
+        if (code != 200) throw IOException("HTTP $code")
+        try {
+            val o = JSONObject(String(a)); val their = Base64.getDecoder().decode(o.getString("p"))
+            ensureActive()
+            show(digits(my, their))
+            val (code2, b) = post("$base/pair2", JSONObject().put("id", o.getString("id")).put("p", b64.encodeToString(my)).put("r", salt.joinToString("") { "%02x".format(it) }).toString().toByteArray(), 125_000)
+            if (code2 == 403) return@withContext null
+            if (code2 != 200) throw IOException("HTTP $code2")
+            val z = KeyAgreement.getInstance("ECDH").run { init(mine.private); doPhase(KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(their)), true); generateSecret() }
+            val key = MessageDigest.getInstance("SHA-256").digest(z + "ebookscout-pair".toByteArray()).joinToString("") { "%02x".format(it) }
+            Crypt.open(key, b, "ebookscout-pair")
+        } catch (e: JSONException) { throw IOException(e) } catch (e: GeneralSecurityException) { throw IOException(e) } catch (e: IllegalArgumentException) { throw IOException(e) }
+    }
 }
 
+/** Another phone is being asked about, or the last answer was no a moment ago. */
+class PairBusy : IOException()
+/** EbookScout 1.0.0 knows only the QR code and the four digits. */
+class OldComputer : IOException()
 class CodeWrong : IOException()
 /** The computer shows no digits, or they are too old or used. */
 class CodeGone : IOException()

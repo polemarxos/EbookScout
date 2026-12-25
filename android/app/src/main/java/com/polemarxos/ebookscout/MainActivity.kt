@@ -17,8 +17,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 
 internal val Back = Color(0xFF121820)
 internal val Panel = Color(0xFF1A222D)
@@ -91,5 +94,9 @@ fun App(m: AppModel, pending: String? = null, toMine: Int = 0, first: Page = Pag
     if (pending != null) AlertDialog({ setPending(null) }, text = { Text(Server.fromCode(pending)?.let { stringResource(R.string.pair_ask, it.url) } ?: stringResource(R.string.bad_code)) },
         confirmButton = { TextButton({ if (Server.fromCode(pending) != null) { m.take(pending); if (over.lastOrNull() == Page.CONNECT) over = over.dropLast(1) }; setPending(null) }) { Text(stringResource(if (Server.fromCode(pending) == null) R.string.close else R.string.connect)) } },
         dismissButton = { if (Server.fromCode(pending) != null) TextButton({ setPending(null) }) { Text(stringResource(R.string.cancel)) } })
+    m.offer?.let { c -> if (pending == null) AlertDialog({ m.offer = null }, title = { Text(stringResource(R.string.fi_offer)) }, text = { Text(stringResource(R.string.fi_offer_text, c.name, c.address)) },
+        confirmButton = { TextButton({ m.join(c) { if (over.lastOrNull() == Page.CONNECT) over = over.dropLast(1) } }) { Text(stringResource(R.string.connect)) } }, dismissButton = { TextButton({ m.offer = null }) { Text(stringResource(R.string.not_now)) } }) }
+    m.digits?.let { d -> AlertDialog({ }, title = { Text(if (d.isEmpty()) stringResource(R.string.connecting) else d.take(3) + " " + d.drop(3), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = if (d.isEmpty()) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displaySmall) },
+        text = { Column { if (d.isNotEmpty()) Text(stringResource(R.string.fi_digits)); LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 16.dp)) } }, confirmButton = { }, dismissButton = { TextButton({ m.stopJoin() }) { Text(stringResource(R.string.cancel)) } }) }
     Downloads.items.firstOrNull { it.state == Load.CHOOSING && it.id !in m.later }?.let { d -> PickDialog(d) { m.later += d.id } }
 }

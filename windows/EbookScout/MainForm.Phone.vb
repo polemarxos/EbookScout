@@ -1,11 +1,26 @@
-''' <summary>This computer for the phones of the home. Nothing listens before "Connect phone" is pressed.</summary>
+''' <summary>
+''' This computer for the phones of the home. A phone finds it by itself, but learns only its name:
+''' Prowlarr opens to the home and its key is given only after "Allow" or "Connect phone".
+''' </summary>
 Partial Public Class MainForm
     Private _phones As PhoneServer
     Private _beacon As HomeBeacon
 
+    ''' <summary>Once, before anything listens: may phones find this computer?</summary>
+    Private Async Function OfferPhonesAsync() As Task
+        ' A port without phones is left when somebody pressed "Stop phone access" in version 1.0.0.
+        If Not _set.FindMe.HasValue Then _set.FindMe = _set.PhonesOn OrElse _set.PhonePort = 0 : SaveNow()
+        If _demo OrElse Not _set.FindMe.Value OrElse _set.FirewallAsked Then Return
+        Dim yes = Await Firewall.OfferAsync(Me)
+        If _closing Then Return
+        _set.FirewallAsked = True
+        If Not yes AndAlso Not _set.PhonesOn Then _set.FindMe = False
+        SaveNow()
+    End Function
+
     Private Sub StartPhones()
         If _demo OrElse _closing Then Return
-        If Not _set.PhonesOn Then
+        If Not _set.FindMe.GetValueOrDefault() Then
             _phones?.Dispose() : _phones = Nothing : _beacon?.Dispose() : _beacon = Nothing
             Return
         End If
@@ -13,7 +28,7 @@ Partial Public Class MainForm
         DebugLog.Hide(_set.PhoneKey)
         If _phones Is Nothing Then
             Try
-                _phones = New PhoneServer(If(_set.PhonePort > 0, _set.PhonePort, 9997)) With {.Find = AddressOf Here, .CodeText = AddressOf PairText}
+                _phones = New PhoneServer(If(_set.PhonePort > 0, _set.PhonePort, 9997)) With {.Find = AddressOf Here, .CodeText = AddressOf PairText, .Pair = AddressOf AskPhoneAsync}
                 If _set.PhonePort <> _phones.Port Then _set.PhonePort = _phones.Port : SaveNow()
                 DebugLog.Write("home", "answers phones on port " & _phones.Port)
             Catch ex As IOException
@@ -31,7 +46,47 @@ Partial Public Class MainForm
 
     ' Called on other threads.
     Private Function Here(nonce As String) As String
-        Return Home.Answer(nonce, _set.PhoneKey, Environment.MachineName, If(Other OrElse Not _server.IsInstalled, 0, _server.Port), If(_phones Is Nothing, 0, _phones.Port))
+        ' Without a Prowlarr to share there is nothing that a phone could connect to yet.
+        Return Home.Answer(nonce, _set.PhoneKey, Environment.MachineName, If(Other OrElse Not _server.IsInstalled, 0, _server.Port), If(_phones Is Nothing OrElse _client Is Nothing OrElse OnlyHere(), 0, _phones.Port))
+    End Function
+
+    ''' <summary>The other Prowlarr of Settings has an address that means this computer only.</summary>
+    Private Function OnlyHere() As Boolean
+        Return Other AndAlso New Uri(_set.OtherUrl).IsLoopback
+    End Function
+
+    ''' <summary>A phone found this computer and wants to connect. Nothing is given to it before "Allow".</summary>
+    Private Function AskPhoneAsync(phone As String, code As String, ip As String) As Task(Of String)
+        Dim done As New TaskCompletionSource(Of String)(TaskCreationOptions.RunContinuationsAsynchronously)
+        If _closing OrElse Not IsHandleCreated OrElse OnlyHere() Then Return Task.FromResult("")
+        DebugLog.Write("home", "a phone asks to connect, at " & ip)
+        BeginInvoke(Async Sub()
+                        Try
+                            If WindowState = FormWindowState.Minimized Then WindowState = FormWindowState.Normal
+                            Ui.BringUp(Handle)
+                            Dim yes As New TaskDialogButton(L("Allow", "Επιτρέπεται")), no As New TaskDialogButton(L("No", "Όχι"))
+                            Dim page As New TaskDialogPage With {.Caption = "EbookScout", .Heading = code.Insert(3, " "), .DefaultButton = no,
+                                .Text = L($"The phone ""{phone}"" wants to connect. Allow it only if it shows the same number.{vbCrLf}{vbCrLf}It will be able to search with your Prowlarr.",
+                                          $"Το κινητό «{phone}» θέλει να συνδεθεί. Επίτρεψέ το μόνο αν δείχνει τον ίδιο αριθμό.{vbCrLf}{vbCrLf}Θα μπορεί να ψάχνει με το Prowlarr σου.")}
+                            page.Buttons.Add(yes) : page.Buttons.Add(no)
+                            Dim ok = False
+                            Using late As New System.Windows.Forms.Timer With {.Interval = 75000}
+                                AddHandler late.Tick, Sub() page.BoundDialog?.Close()
+                                late.Start()
+                                ok = TaskDialog.ShowDialog(If(ActiveForm, Me), page) Is yes
+                            End Using
+                            DebugLog.Write("home", "phone allowed: " & ok)
+                            If Not ok OrElse _closing Then done.TrySetResult("") : Return
+                            _set.PhonesOn = True : SaveNow()
+                            Say(L("Connected: ", "Συνδέθηκε: ") & phone)
+                            If Not Other Then Await OpenToHomeAsync(True)
+                            done.TrySetResult(PairText(ip))
+                        Catch ex As Exception
+                            DebugLog.Write("home", "the question for the phone failed: " & ex.Message)
+                            done.TrySetResult("")
+                        End Try
+                    End Sub)
+        Return done.Task
     End Function
 
     ''' <summary>What the phone needs, for the QR code or for a phone that knows the four digits.</summary>
@@ -41,7 +96,7 @@ Partial Public Class MainForm
 
     Private Async Sub PhoneClick(o As Object, e As EventArgs)
         If _client Is Nothing OrElse _busy Then Say(L("Prowlarr is not ready yet. Try again in a moment.", "Το Prowlarr δεν είναι έτοιμο ακόμα. Δοκίμασε σε λίγο."), True) : Return
-        If Other AndAlso New Uri(_set.OtherUrl).IsLoopback Then
+        If OnlyHere() Then
             MessageBox.Show(Me, L("The other Prowlarr in Settings has an address that works only on this computer. For the phone, write there its address in your home network, or use EbookScout's own Prowlarr.", "Το άλλο Prowlarr στις Ρυθμίσεις έχει διεύθυνση που δουλεύει μόνο σε αυτόν τον υπολογιστή. Για το κινητό, γράψε εκεί τη διεύθυνσή του στο δίκτυο του σπιτιού, ή χρησιμοποίησε το Prowlarr του EbookScout."), "EbookScout", MessageBoxButtons.OK, MessageBoxIcon.Information)
             Return
         End If
@@ -49,9 +104,9 @@ Partial Public Class MainForm
         If ip = "" Then Say(L("This computer is not in a home network now.", "Ο υπολογιστής δεν είναι σε δίκτυο σπιτιού τώρα."), True) : Return
         bPhone.Enabled = False
         Try
-            If Not _set.PhonesOn Then
-                _set.PhonesOn = True : SaveNow()
-                Await Firewall.OfferAsync(Me, _set)
+            If Not _set.PhonesOn OrElse Not _set.FindMe.GetValueOrDefault() Then
+                _set.PhonesOn = True : _set.FindMe = True : _set.FirewallAsked = True : SaveNow()
+                Await Firewall.OfferAsync(Me)
                 If _closing Then Return
             End If
             StartPhones()
@@ -63,7 +118,7 @@ Partial Public Class MainForm
             End Using
             If Not stop1 OrElse _closing Then Return
             ' A new key, so that no phone that was connected is known any more.
-            _set.PhonesOn = False : _set.PhoneKey = "" : SaveNow() : StartPhones()
+            _set.PhonesOn = False : _set.FindMe = False : _set.PhoneKey = "" : SaveNow() : StartPhones()
             If Not Other Then Await OpenToHomeAsync(False)
             Say(L("Phones can't reach this computer any more.", "Τα κινητά δεν φτάνουν πια σε αυτόν τον υπολογιστή."))
         Finally

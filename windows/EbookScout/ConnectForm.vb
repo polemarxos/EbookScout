@@ -24,7 +24,7 @@ Public Class ConnectForm
         Dim digits = Box(L("Or with 4 digits", "Ή με 4 ψηφία"), L("In EbookScout on the phone: the computer icon at the top, 4 digits.", "Στο EbookScout του κινητού: το εικονίδιο του υπολογιστή πάνω, 4 ψηφία."), lDigits, lLeft, bNew, Wide(L("If it asks for the address of this computer: ", "Αν ζητήσει τη διεύθυνση αυτού του υπολογιστή: ") & address))
         Dim row As New TableLayoutPanel With {.AutoSize = True, .AutoSizeMode = AutoSizeMode.GrowAndShrink, .ColumnCount = 3, .RowCount = 1, .Margin = New Padding(0)}
         row.Controls.Add(install, 0, 0) : row.Controls.Add(scan, 1, 0) : row.Controls.Add(digits, 2, 0)
-        Dim how = Ui.Lbl(L("The phone must be on the same home network. It searches with the Prowlarr of this computer, so EbookScout has to be open here.", "Το κινητό πρέπει να είναι στο ίδιο δίκτυο του σπιτιού. Ψάχνει με το Prowlarr αυτού του υπολογιστή, οπότε το EbookScout πρέπει να είναι ανοιχτό εδώ."), Ui.Dim2)
+        Dim how = Ui.Lbl(L("Open EbookScout on the phone: it finds this computer by itself and asks to connect. If it doesn't, use the QR code or the 4 digits. The phone must be on the same home network, and EbookScout has to stay open here.", "Άνοιξε το EbookScout στο κινητό: βρίσκει μόνο του αυτόν τον υπολογιστή και ζητά σύνδεση. Αν δεν τον βρει, χρησιμοποίησε το QR ή τα 4 ψηφία. Το κινητό πρέπει να είναι στο ίδιο δίκτυο του σπιτιού και το EbookScout να μένει ανοιχτό εδώ."), Ui.Dim2)
         For Each x In {how, lMsg}
             x.MaximumSize = New Size(760, 0)
         Next

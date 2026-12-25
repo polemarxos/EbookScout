@@ -32,7 +32,7 @@ jobs:
           $app = "$env:RUNNER_TEMP\Φορητό αντίγραφο"; $log = "$app\data\logs\ebookscout.log"
           dotnet publish windows/EbookScout -c Release -r win-x64 --self-contained true -p:DebugType=none -p:Version=0.9.0 -o $app
           New-Item -ItemType Directory "$app\data" -Force | Out-Null
-          '{"Language":"en","Shelf":"classics"}' > "$app\data\ebookscout.json"
+          '{"Language":"en","Shelf":"classics","FirewallAsked":true}' > "$app\data\ebookscout.json"
           $p = Start-Process "$app\EbookScout.exe" -PassThru
           Check (Wait-Until 420 { (Test-Path $log) -and (Select-String -Quiet "\[update\] $([regex]::Escape($new)) is ready" $log) }) "finds and downloads $new by itself"
           Check (-not (Get-ChildItem "$app\data\update" -Recurse -Filter '*Setup*')) 'no Setup was downloaded'

@@ -25,7 +25,10 @@ Public Class Settings
     Public Property SrvNet As Integer = -1
     Public Property SrvCard As String = ""
     Public Property SrvWireGuard As String = ""
-    ''' <summary>Phones of the home may reach Prowlarr. Off until "Connect phone" is pressed.</summary>
+    ''' <summary>This computer answers a phone that looks for it. Nothing = not decided yet. Before a phone was allowed it learns only the name of the computer.</summary>
+    Public Property FindMe As Boolean?
+    Public Property FirewallAsked As Boolean
+    ''' <summary>Phones of the home may reach Prowlarr. Off until a phone was allowed or "Connect phone" was pressed.</summary>
     Public Property PhonesOn As Boolean
     Public Property PhonePort As Integer
     Public Property PhoneKey As String = ""

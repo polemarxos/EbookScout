@@ -93,6 +93,8 @@ class RulesTest {
         val t = Finder.byCode(c, digits)
         assertEquals(Server("http://127.0.0.1:9896", "a+b"), Server.fromCode(t)); val p = Peer.fromCode(t)!!; assertTrue(Finder.knows(p)); assertFalse(Finder.knows(p.copy(key = "f".repeat(64))))
         try { Finder.byCode(c, digits); fail() } catch (_: CodeGone) { }
+        var shown = ""
+        assertEquals(p, Peer.fromCode(Finder.pair(c) { shown = it }!!)); assertEquals(6, shown.length)
     }
 
     /** A Greek book: the first questions bring only English, so it goes on until a Greek one is there. */

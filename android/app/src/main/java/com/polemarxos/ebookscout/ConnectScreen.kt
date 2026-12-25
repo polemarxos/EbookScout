@@ -43,6 +43,20 @@ fun ConnectScreen(m: AppModel, snack: SnackbarHostState, back: () -> Unit) = Sub
             Row(Modifier.horizontalScroll(rememberScrollState())) { TextButton({ m.connect() }) { Text(stringResource(R.string.again)) }; TextButton({ m.forget() }) { Text(stringResource(R.string.forget)) } }
         }
     }
+    LaunchedEffect(Unit) { if (m.link != Link.OK && m.link != Link.WARN) m.look() }
+    Button({ m.look() }, Modifier.fillMaxWidth(), enabled = !m.finding) { Icon(Icons.Default.Computer, null); Spacer(Modifier.width(8.dp)); Text(stringResource(if (m.finding) R.string.fi_looking else R.string.fi_find)) }
+    if (m.finding) LinearProgressIndicator(Modifier.fillMaxWidth())
+    m.computers.filter { it.sync > 0 }.forEach { c ->
+        Card({ m.join(c, back) }, Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(Panel)) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Computer, null, tint = if (c.trusted) Good else Tan); Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) { Text(c.name); Text(c.address + if (c.trusted) " · " + stringResource(R.string.fi_ours) else "", color = Dim, style = MaterialTheme.typography.bodySmall) }
+                if (!c.trusted) Text(stringResource(R.string.connect), color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+    if (m.searched && !m.finding && m.computers.none { it.sync > 0 }) Text(stringResource(R.string.fi_none), color = Tan)
+    HorizontalDivider()
     Text(stringResource(R.string.co_how), color = Dim)
     Text(stringResource(R.string.co_type), style = MaterialTheme.typography.titleMedium)
     var d by rememberSaveable { mutableStateOf("") }

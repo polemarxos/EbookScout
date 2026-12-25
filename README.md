@@ -32,7 +32,8 @@
 ## Στο κινητό
 
 1. Στον υπολογιστή πάτησε «Σύνδεση κινητού» και σάρωσε το πρώτο QR για να εγκαταστήσεις την εφαρμογή.
-2. Στο κινητό πάτησε το εικονίδιο του υπολογιστή και σάρωσε το δεύτερο QR, ή γράψε τα τέσσερα ψηφία.
+2. Άνοιξέ τη στο ίδιο Wi-Fi. Βρίσκει μόνη της τον υπολογιστή και οι δύο οθόνες δείχνουν τον ίδιο αριθμό.
+3. Στον υπολογιστή πάτησε «Επιτρέπεται». Αν δεν βρεθεί ο υπολογιστής, υπάρχουν το δεύτερο QR και τα τέσσερα ψηφία.
 
 Οι δύο συσκευές πρέπει να είναι στο ίδιο δίκτυο του σπιτιού, και το EbookScout ανοιχτό στον υπολογιστή όσο ψάχνεις. Τα βιβλία που κατέβηκαν ανοίγουν παντού.
 
@@ -57,7 +58,7 @@ You find a book, and EbookScout looks for it on the indexers of your own [Prowla
 - **Indexers:** import and export in Settings.
 - **Network:** everything only through one network interface, or only through WireGuard. When that is down, nothing is sent.
 
-On the phone: press Connect phone on the computer, scan the first QR code to install the app, then in the app press the computer icon and scan the second one or type the four digits. Both must be on the same home network, and EbookScout has to be open on the computer while you search.
+On the phone: install the app and open it while EbookScout is open on the computer, on the same home network. It finds the computer by itself, both show the same number, and you press Allow on the computer. Connect phone on the computer has a QR code for the installation, and another one and four digits for when it is not found. EbookScout has to be open on the computer while you search.
 
 EbookScout contains no books and no indexers. Download only what you have the right to.
 

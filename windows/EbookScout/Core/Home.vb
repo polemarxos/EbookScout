@@ -104,6 +104,52 @@ Public Class HomeBeacon
 End Class
 
 ''' <summary>
+''' Connecting a phone without a QR code. Both sides make a fresh pair of keys, and both screens show the same six digits.
+''' The phone first sends only a fingerprint of its key, so nobody in between can choose keys that give the same digits.
+''' </summary>
+Public Class PhonePairing
+    Implements IDisposable
+    Public Const Purpose As String = "ebookscout-pair"
+    Private ReadOnly _own As ECDiffieHellman = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256)
+    Private ReadOnly _promise As String
+    Public ReadOnly Property Id As String = Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant()
+    Public ReadOnly Property PhoneName As String
+    Public ReadOnly Property Born As Date = Date.UtcNow
+    ''' <summary>Its question is asked only once.</summary>
+    Public Property Used As Boolean
+
+    Public Sub New(phone As String, promise As String)
+        PhoneName = String.Concat(phone.Where(Function(c) Not Char.IsControl(c)).Take(40)) : _promise = promise.ToLowerInvariant()
+    End Sub
+
+    Public ReadOnly Property PublicKey As Byte()
+        Get
+            Return _own.ExportSubjectPublicKeyInfo()
+        End Get
+    End Property
+
+    ''' <summary>Nothing when the key is not the one that was promised.</summary>
+    Public Function Finish(phoneKey As Byte(), salt As Byte()) As (Code As String, Key As String)?
+        If Convert.ToHexString(SHA256.HashData(phoneKey.Concat(salt).ToArray())).ToLowerInvariant() <> _promise Then Return Nothing
+        Using p = ECDiffieHellman.Create()
+            Dim n As Integer
+            p.ImportSubjectPublicKeyInfo(phoneKey, n)
+            Dim z = _own.DeriveRawSecretAgreement(p.PublicKey)
+            Return (Digits(phoneKey, PublicKey), Convert.ToHexString(SHA256.HashData(z.Concat(Encoding.ASCII.GetBytes(Purpose)).ToArray())).ToLowerInvariant())
+        End Using
+    End Function
+
+    Public Shared Function Digits(phoneKey As Byte(), computerKey As Byte()) As String
+        Dim h = SHA256.HashData(Encoding.ASCII.GetBytes("digits").Concat(phoneKey).Concat(computerKey).ToArray())
+        Return (Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(h) Mod 1000000UI).ToString("000000", CultureInfo.InvariantCulture)
+    End Function
+
+    Public Sub Dispose() Implements IDisposable.Dispose
+        _own.Dispose()
+    End Sub
+End Class
+
+''' <summary>
 ''' The four digits for connecting a phone or tablet. They live five minutes, connect one device, and end after five wrong tries.
 ''' The digits never travel: the phone proves that it knows them with the key that both sides just made, and gets its answer sealed with it.
 ''' </summary>

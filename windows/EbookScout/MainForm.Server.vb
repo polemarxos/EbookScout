@@ -32,6 +32,7 @@ Partial Public Class MainForm
         If _closing Then Return
         DownTimer.Start()
         Await ServerAsync()
+        If Not _closing Then Await OfferPhonesAsync()
         If Not _closing Then StartPhones()
         If _closing Then Return
         _nextServerUpdate = Date.Now.AddMinutes(10)
