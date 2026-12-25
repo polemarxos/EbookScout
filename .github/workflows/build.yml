@@ -1,11 +1,17 @@
 name: Build
 
-# Every push builds and tests. Nothing is released from here.
+# Every push builds and tests both apps. A release is made only by hand:
+# Actions, Build, Run workflow, "Publish a release".
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      create_release:
+        description: Publish a release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,7 +19,9 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
+    outputs:
+      version: ${{ steps.v.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -23,6 +31,13 @@ jobs:
         with:
           go-version-file: net/go.mod
           cache-dependency-path: net/go.sum
+      - id: v
+        shell: pwsh
+        run: |
+          $v = ([xml](Get-Content windows/EbookScout/EbookScout.vbproj)).Project.PropertyGroup.Version
+          "version=$v" >> $env:GITHUB_OUTPUT
+          if (-not (Select-String -Quiet -SimpleMatch "appVersion = `"$v`"" android/app/build.gradle.kts)) { throw "Windows and Android versions differ" }
+          if (-not (Select-String -Quiet -Pattern "^## $([regex]::Escape($v))\s*$" CHANGELOG.md)) { throw "CHANGELOG.md has no part for $v" }
       - name: Network engine
         shell: bash
         run: |
@@ -52,9 +67,167 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           $p = Start-Process out/EbookScout/EbookScout.exe -ArgumentList '--screenshots','shots' -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'The app did not finish' }
-          if ($p.ExitCode -ne 0 -or (Get-ChildItem shots/*.png).Count -ne 16) { throw "Screenshots failed ($($p.ExitCode))" }
+          if ($p.ExitCode -ne 0 -or (Get-ChildItem shots/*.png).Count -ne 18) { throw "Screenshots failed ($($p.ExitCode))" }
+          Compress-Archive out/EbookScout EbookScout-win-x64.zip
+      - name: Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y | Select-Object -Last 3 }
+          $v = '${{ steps.v.outputs.version }}'
+          & $iscc /Qp "/DAppVersion=$v" "/DSourceDir=$pwd\out\EbookScout" "/O$pwd" windows/installer/EbookScout.iss
+          if ($LASTEXITCODE) { throw 'The Setup was not built' }
+          $setup = "$pwd\EbookScout-Setup-$v.exe"
+          function Run-Setup($exe, $opts) { $p = Start-Process $exe -ArgumentList $opts -PassThru; if (-not $p.WaitForExit(180000) -or $p.ExitCode) { throw "$exe ended with $($p.ExitCode)" } }
+          function Check($ok, $what) { "$(if ($ok) { 'ok ' } else { 'BAD' }) $what"; if (-not $ok) { Get-Content "$app\data\logs\ebookscout.log" -ErrorAction SilentlyContinue | Select-Object -Last 40; throw $what } }
+          function Entry { Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{B2C7F4D1-6A3E-4F58-9D0B-7E41A9C6E530}_is1' -ErrorAction SilentlyContinue }
+          function Ours { Get-Process EbookScout, ebookscout-net, Prowlarr* -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($app) } }
+          $app = "$env:LOCALAPPDATA\Programs\EbookScout"
+          Run-Setup $setup '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER'
+          Check (Test-Path "$app\EbookScout.exe") 'installed for this user'
+          Check ((Entry).DisplayVersion -eq $v) 'in the list of programs'
+          # it runs from there, sets its Prowlarr up, and lets a phone of the home in
+          New-Item -ItemType Directory "$app\data" -Force | Out-Null
+          '{"Language":"en","AutoUpdate":false,"PhonesOn":true,"Shelf":"classics"}' > "$app\data\ebookscout.json"
+          Start-Process "$app\EbookScout.exe"
+          $log = "$app\data\logs\ebookscout.log"
+          foreach ($i in 1..120) { Start-Sleep 2; if ((Test-Path $log) -and (Select-String -Quiet 'answers phones on port' $log)) { break } }
+          Check (Select-String -Quiet 'answers phones on port' $log) 'starts, with its Prowlarr, and answers phones'
+          $c = ([xml](Get-Content "$app\tools\Prowlarr-data\config.xml")).Config
+          $ip = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.PrefixOrigin -eq 'Dhcp' } | Select-Object -First 1).IPAddress
+          Check ((Invoke-RestMethod "http://${ip}:$($c.Port)/api/v1/system/status" -Headers @{ 'X-Api-Key' = $c.ApiKey }).version) 'Prowlarr answers the home network with its key'
+          $f = [Text.Encoding]::UTF8.GetString((Invoke-WebRequest "http://${ip}:9997/find" -Method Post -Body '{"ebookscout":"find","x":"12345678"}').Content) | ConvertFrom-Json
+          Check ($f.server -eq $c.Port -and $f.sync -eq 9997) 'a phone finds it'
+          Check (-not (Select-String -Quiet 'UNEXPECTED' $log)) 'nothing unexpected'
+          # another Prowlarr of the computer stays when the Setup and the uninstaller end ours
+          Copy-Item -Recurse "$app\tools\Prowlarr" "$env:RUNNER_TEMP\Other"; New-Item -ItemType Directory "$env:RUNNER_TEMP\OtherData" | Out-Null
+          '<Config><Port>9696</Port><UpdateAutomatically>False</UpdateAutomatically><LaunchBrowser>False</LaunchBrowser></Config>' > "$env:RUNNER_TEMP\OtherData\config.xml"
+          $other = Start-Process "$env:RUNNER_TEMP\Other\Prowlarr.Console.exe" -ArgumentList '-nobrowser', "-data=$env:RUNNER_TEMP\OtherData" -PassThru -WindowStyle Hidden
+          Start-Sleep 5
+          Run-Setup $setup '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER'
+          Check (-not (Ours)) 'the Setup ended the running programs'
+          Check ((Select-String -Quiet classics "$app\data\ebookscout.json") -and (Test-Path "$app\tools\Prowlarr-data\config.xml")) 'data and Prowlarr are kept'
+          # the app's own update, from the zip, over the installed copy
+          Set-ItemProperty (Entry).PSPath DisplayVersion '0.0.1'
+          'old' > "$app\EbookScout.dll"
+          Expand-Archive EbookScout-win-x64.zip "$app\data\update"
+          $u = Start-Process "$app\data\update\EbookScout\EbookScout.exe" -ArgumentList '--finish-update', "`"$app`"", '999999', 'quiet' -PassThru
+          Check ($u.WaitForExit(90000) -and $u.ExitCode -eq 0) 'the own update works on an installed copy'
+          Check ((Get-FileHash "$app\EbookScout.dll").Hash -eq (Get-FileHash out/EbookScout/EbookScout.dll).Hash) 'the program was replaced'
+          Check ((Entry).DisplayVersion -eq $v) 'the list of programs shows the new version'
+          Run-Setup "$app\unins000.exe" '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          foreach ($i in 1..20) { if (Test-Path "$app\unins000.exe") { Start-Sleep 1 } }
+          Check (-not (Test-Path "$app\EbookScout.exe") -and -not (Test-Path "$app\tools\Prowlarr")) 'the program is gone'
+          Check (Test-Path "$app\data\ebookscout.json") 'the data stays when nobody said to delete it'
+          Check (-not $other.HasExited) 'the other Prowlarr was left alone'
+          $other.Kill()
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          retention-days: 5
+          path: |
+            EbookScout-win-x64.zip
+            EbookScout-Setup-*.exe
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: screenshots
           path: shots
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: net/go.mod
+          cache-dependency-path: net/go.sum
+      - name: Network engine
+        run: |
+          export ANDROID_NDK_HOME="$(ls -d $ANDROID_HOME/ndk/27.* | tail -1)"
+          net/build.sh android
+      - name: Test, lint and build
+        working-directory: android
+        env:
+          KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          EBOOKSCOUT_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEY" ]; then
+            printf '%s' "$KEY" | base64 -d > "$RUNNER_TEMP/ebookscout.jks"
+            export EBOOKSCOUT_KEYSTORE="$RUNNER_TEMP/ebookscout.jks"
+          fi
+          ./gradlew --no-daemon testDebugUnitTest lintDebug assembleRelease
+          cp app/build/outputs/apk/release/app-release*.apk ../
+          # half the size, for devices that are 32 bit
+          ./gradlew --no-daemon assembleRelease -Pabi=armeabi-v7a
+          for f in app/build/outputs/apk/release/app-release*.apk; do cp "$f" "../small-$(basename "$f")"; done
+          ls -l ../*.apk
+          ! unzip -l ../small-app-release*.apk | grep arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          retention-days: 5
+          path: "*app-release*.apk"
+
+  device:
+    # What only a real Android system can prove: the engine, downloads into the shared folder, sound.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [26, 30, 35]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: net/go.mod
+          cache-dependency-path: net/go.sum
+      - run: |
+          export ANDROID_NDK_HOME="$(ls -d $ANDROID_HOME/ndk/27.* | tail -1)"
+          net/build.sh emulator
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          working-directory: android
+          script: ./gradlew --no-daemon connectedDebugAndroidTest && adb logcat -d -s EbookScoutTest || { adb logcat -d | grep -iE "ebookscout|AndroidRuntime|TestRunner" | tail -120; exit 1; }
+
+  release:
+    needs: [windows, android, device]
+    if: github.event_name == 'workflow_dispatch' && inputs.create_release && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: in
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.windows.outputs.version }}
+        run: |
+          [ -f in/android/app-release.apk ] || { echo "The APK is unsigned: add the two ANDROID_KEYSTORE secrets"; exit 1; }
+          mkdir dist
+          cp in/android/app-release.apk dist/EbookScout.apk
+          cp in/android/small-app-release.apk dist/EbookScout-armeabi-v7a.apk
+          cp in/windows/EbookScout-win-x64.zip dist/
+          # The updates inside the app take the zip by its exact name; the Setup is only for people.
+          cp in/windows/EbookScout-Setup-$V.exe dist/
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          awk -v v="$V" '/^## /{if(f)exit; if($2==v){f=1;next}} f{print}' CHANGELOG.md > notes.md
+          gh release create "v$V" --target "$GITHUB_SHA" --title "EbookScout $V" --notes-file notes.md dist/*

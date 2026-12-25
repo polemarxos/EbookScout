@@ -93,6 +93,11 @@ Partial Public Class PortableServer
         End Get
     End Property
 
+    ''' <summary>The address for a phone in the home network.</summary>
+    Public Function LanUrl(ip As String) As String
+        Return If(ip = "", "", "http://" & ip & ":" & Port & BasePath())
+    End Function
+
     Private Function BasePath() As String
         Dim b = ReadConfig("UrlBase", "").Trim("/"c)
         Return If(b = "", "", "/" & b)

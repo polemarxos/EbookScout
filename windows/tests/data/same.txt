@@ -1,0 +1,118 @@
+N|Bram Stoker - Dracula (1897) [EPUB]|bram stoker dracula 1897 epub|bram stoker dracula 1897 epub|vram stoker drakila 1897 epiv|EPUB||False|False|False||True|True
+N|Μπραμ Στόκερ - Δράκουλας (epub)|μπραμ στοκερ δρακουλασ epub|mpram stoker drakoulas epub|vram stoker drakilas epiv|EPUB|el|False|False|False||True|True
+N|Dracula - Bram Stoker - ENG - PDF|dracula bram stoker eng pdf|dracula bram stoker eng pdf|drakila vram stoker eng pdf|PDF|en|False|False|False||True|True
+N|Στόκερ - Δράκουλας (Ελληνικά) PDF|στοκερ δρακουλασ ελληνικα pdf|stoker drakoulas ellinika pdf|stoker drakilas elinika pdf|PDF|el|False|False|False||True|True
+N|Stoker Mpram - Drakoulas|stoker mpram drakoulas|stoker mpram drakoulas|stoker vram drakilas|||False|False|True||False|True
+N|drakoulas greek ebook|drakoulas greek ebook|drakoulas greek ebook|drakilas grek evok||el|False|False|False||False|True
+N|Dracula Returns - Someone Else epub|dracula returns someone else epub|dracula returns someone else epub|drakila retirns someone else epiv|EPUB||False|False|False||True|True
+N|Bram Stoker - Complete Works - EPUB|bram stoker complete works epub|bram stoker complete works epub|vram stoker kovlete orx epiv|EPUB||True|False|False||True|True
+N|Dracula 1992 1080p BluRay x264|dracula 1992 1080p bluray x264|dracula 1992 1080p bluray x264|drakila 1992 1080p vlirai x264|||False|True|True||True|True
+N|Dracula (Unabridged) Audiobook MP3 64 kbps|dracula unabridged audiobook mp3 64 kbps|dracula unabridged audiobook mp3 64 kbps|drakila inavridged aidiovok v3 64 kvps|||False|True|True|MP3|False|False
+N|Dracula audiobook + epub|dracula audiobook epub|dracula audiobook epub|drakila aidiovok epiv|EPUB||False|False|False||False|False
+N|Stevenson - To nisi ton thisavron.pdf|stevenson to nisi ton thisavron pdf|stevenson to nisi ton thisavron pdf|stevenson to nisi ton thisavron pdf|PDF||False|False|False||True|True
+N|Το νησι των θησαυρων - Στιβενσον|το νησι των θησαυρων στιβενσον|to nisi ton thisayron stivenson|to nisi ton thisavron stivenson||el|False|False|True||False|True
+N|R. L. Stevenson - Treasure Island retail epub mobi|r l stevenson treasure island retail epub mobi|r l stevenson treasure island retail epub mobi|r l stevenson treasire island retel epiv movi|EPUB||False|False|False||True|True
+N|Treasure Island and Other Stories - Stevenson|treasure island and other stories stevenson|treasure island and other stories stevenson|treasire island and other stories stevenson|||False|False|True||False|True
+N|Ntostogiefski - Egklima kai timoria [gr]|ntostogiefski egklima kai timoria gr|ntostogiefski egklima kai timoria gr|dostogievski eglima ke timoria gr||el|False|False|True||False|True
+N|Egklhma kai Timwria|egklhma kai timwria|egklhma kai timwria|eglhma ke timoria|||False|False|True||False|True
+N|Crime and Punishment - Dostoevsky EPUB|crime and punishment dostoevsky epub|crime and punishment dostoevsky epub|krime and pinishmed dostoevski epiv|EPUB||False|False|False||True|True
+N|Jane Austen - Pride and Prejudice v5 retail (epub)|jane austen pride and prejudice v5 retail epub|jane austen pride and prejudice v5 retail epub|zane aisten pride and prezidike v5 retel epiv|EPUB||False|False|False||True|True
+N|Pride and Prejudice and Zombies - Grahame-Smith|pride and prejudice and zombies grahame smith|pride and prejudice and zombies grahame smith|pride and prezidike and zomvies grahame smith|||False|False|True||False|True
+N|Austen Saga 02 - Pride and Prejudice|austen saga 02 pride and prejudice|austen saga 02 pride and prejudice|aisten saga 02 pride and prezidike|||True|False|True||False|True
+N|H G Wells The Time Machine 1895 PDF|h g wells the time machine 1895 pdf|h g wells the time machine 1895 pdf|h g oels the time mahine 1895 pdf|PDF||False|False|False||True|True
+N|Time Machine manual|time machine manual|time machine manual|time mahine manial|||False|False|True||False|True
+N|Παπαδιαμάντης - Η Φόνισσα.epub|παπαδιαμαντησ η φονισσα epub|papadiamantis i fonissa epub|papadiamadis i fonisa epiv|EPUB|el|False|False|False||True|True
+N|Papadiamantis I fonissa|papadiamantis i fonissa|papadiamantis i fonissa|papadiamadis i fonisa|||False|False|True||False|True
+N|Victor Hugo - Les Miserables [French] EPUB|victor hugo les miserables french epub|victor hugo les miserables french epub|viktor higo les miseravles frenh epiv|EPUB|other|False|False|False||True|True
+N|Les Misérables S01E02 720p|les miserables s01e02 720p|les miserables s01e02 720p|les miseravles s01e02 720p|||False|True|True||True|True
+N|Отверженные - Виктор Гюго fb2|отверженные виктор гюго fb2|отверженные виктор гюго fb2|отверженные виктор гюго fv2|FB2|other|False|False|False||True|True
+N|Jules Verne - 20,000 Leagues Under the Sea - AZW3|jules verne 20 000 leagues under the sea azw3|jules verne 20 000 leagues under the sea azw3|ziles verne 20 000 leagies inder the sea azo3|AZW3||False|False|False||True|True
+N|Τζέιν Έιρ - Σαρλότ Μπροντέ|τζειν ειρ σαρλοτ μπροντε|tzein eir sarlot mpronte|tzin ir sarlot vrode||el|False|False|True||False|True
+N|Jane Eyre|jane eyre|jane eyre|zane eire|||False|False|True||False|True
+N|Moby Dick or The Whale - Herman Melville txt|moby dick or the whale herman melville txt|moby dick or the whale herman melville txt|movi dik or the ohale herman melvile txt|TXT||False|False|False||True|True
+N|Moby-Dick (illustrated) cbz|moby dick illustrated cbz|moby dick illustrated cbz|movi dik ilistrated kvz|CBZ||False|False|False||True|True
+N|Nikolaidou Eva Ouranos|nikolaidou eva ouranos|nikolaidou eva ouranos|nikoledi eva iranos|||False|False|True||False|True
+N|Example Writer It djvu|example writer it djvu|example writer it djvu|exavle oriter it dzvi|DJVU||False|False|False||True|True
+N|It takes a village|it takes a village|it takes a village|it takes a vilage|||False|False|True||False|True
+N|Ευαγγελου Ανδρεας Κατι Μεγαλο ωυ και Κορη|ευαγγελου ανδρεασ κατι μεγαλο ωυ και κορη|eyaggelou andreas kati megalo oy kai kori|evageli andreas kati megalo oi ke kori||el|False|False|True||False|True
+N|1000 ebooks collection epub|1000 ebooks collection epub|1000 ebooks collection epub|1000 evox kolektion epiv|EPUB||True|False|False||True|True
+N|Συλλογή βιβλία Παπαδιαμάντη|συλλογη βιβλια παπαδιαμαντη|syllogi vivlia papadiamanti|silogi vivlia papadiamadi||el|True|False|True||False|True
+N|Deutsch Roman Sammlung pdf|deutsch roman sammlung pdf|deutsch roman sammlung pdf|deitsh roman samling pdf|PDF|other|False|False|False||True|True
+N|Libro en espanol|libro en espanol|libro en espanol|livro en espanol||other|False|False|True||False|True
+N|x265 something HEVC|x265 something hevc|x265 something hevc|x265 something hevk|||False|True|True||True|True
+N|Bram Stoker - Dracula (Unabridged) read by Example Reader M4B|bram stoker dracula unabridged read by example reader m4b|bram stoker dracula unabridged read by example reader m4b|vram stoker drakila inavridged read vi exavle reader m4v|||False|True|True|M4B|False|False
+N|Dracula - Bram Stoker - MP3 64kbps|dracula bram stoker mp3 64kbps|dracula bram stoker mp3 64kbps|drakila vram stoker v3 64kvps|||False|True|True|MP3|False|True
+N|Στόκερ - Δράκουλας (ηχητικό βιβλίο) mp3|στοκερ δρακουλασ ηχητικο βιβλιο mp3|stoker drakoulas ihitiko vivlio mp3|stoker drakilas ihitiko vivlio v3||el|False|True|True|MP3|False|False
+N|Example Band - Dracula (2001) FLAC|example band dracula 2001 flac|example band dracula 2001 flac|exavle vand drakila 2001 flak|||False|True|True|FLAC|False|True
+B|0|OL1W|Bram Stoker - Dracula|Dracula greek;Dracula stoker;Dracula;Dracula stoker+;Dracula stoker;Dracula;Dracula stoker+
+M|0|0|2|en|True|19200.000|19100.000
+M|0|2|2|en|False|20278.138|20478.138
+M|0|7|1||False|9066.439|8866.439
+M|0|8|1|en|True|10261.749|10261.749
+M|0|9|1|en|True|10271.699|10271.699
+M|0|10|1|en|True|10499.084|10399.084
+M|0|42|2|en|True|20258.138|20258.138
+M|0|43|2|en|True|20269.189|20269.189
+C|0|43
+B|1|OL2W|Bram Stoker - Δράκουλας|Δράκουλας stoker;drakoulas stoker;Δράκουλας;Dracula stoker;Dracula;Δράκουλας stoker+;Δράκουλας stoker;drakoulas stoker;Δράκουλας;Dracula stoker;Dracula;Δράκουλας stoker+
+M|1|0|2|en|True|19200.000|19100.000
+M|1|1|2|el|False|21360.000|20360.000
+M|1|2|2|en|False|20278.138|20478.138
+M|1|3|2|el|False|21189.189|20489.189
+M|1|4|2|el|True|21177.160|20277.160
+M|1|5|1|el|False|11183.399|10283.399
+M|1|7|1||False|9066.439|8866.439
+M|1|8|1|en|True|10261.749|10261.749
+M|1|9|1|en|True|10271.699|10271.699
+M|1|10|1|en|True|10499.084|10399.084
+M|1|42|2|en|True|20258.138|20258.138
+M|1|43|2|en|True|20269.189|20269.189
+M|1|44|2|el|False|21177.160|20277.160
+C|1|1
+B|2|OL3W|Robert Louis Stevenson - Το Νησί των Θησαυρών|Το Νησί των Θησαυρών stevenson;to nisi ton thisayron stevenson;Το Νησί των Θησαυρών;Treasure Island stevenson;Treasure Island;Το Νησί των Θησαυρών stevenson+;Το Νησί των Θησαυρών stevenson;to nisi ton thisayron stevenson;Το Νησί των Θησαυρών;Treasure Island stevenson;Treasure Island;Το Νησί των Θησαυρών stevenson+
+M|2|11|2|el|True|21204.959|20504.959
+M|2|13|2|en|True|20471.699|20371.699
+M|2|14|1|en|True|10264.959|10264.959
+C|2|13
+B|3|OL4W|Fyodor Dostoevsky - Έγκλημα και Τιμωρία|Έγκλημα και Τιμωρία dostoevsky;egklima kai timoria dostoevsky;Έγκλημα και Τιμωρία;Prestuplenie i nakazanie dostoevsky;Prestuplenie i nakazanie;Έγκλημα και Τιμωρία dostoevsky+;Έγκλημα και Τιμωρία dostoevsky;egklima kai timoria dostoevsky;Έγκλημα και Τιμωρία;Prestuplenie i nakazanie dostoevsky;Prestuplenie i nakazanie;Έγκλημα και Τιμωρία dostoevsky+
+C|3|-1
+B|4|OL5W|Austen, Jane - Pride and Prejudice: A Novel|Pride and Prejudice greek;Pride and Prejudice austen;Pride and Prejudice;Pride and Prejudice austen+;Pride and Prejudice austen;Pride and Prejudice;Pride and Prejudice austen+
+M|4|18|2|en|True|20456.147|20356.147
+M|4|20|2||False|18867.846|18767.846
+C|4|18
+B|5|OL6W|H. G. Wells - The Time Machine (Illustrated)|The Time Machine greek;The Time Machine wells;The Time Machine;The Time Machine wells+;The Time Machine wells;The Time Machine;The Time Machine wells+
+M|5|21|2|en|True|20296.147|20496.147
+C|5|21
+B|6|OL7W|Αλέξανδρος Παπαδιαμάντης - Η Φόνισσα|Η Φόνισσα παπαδιαμαντησ;i fonissa papadiamantis;Η Φόνισσα;Η Φόνισσα παπαδιαμαντησ+;Η Φόνισσα παπαδιαμαντησ;i fonissa papadiamantis;Η Φόνισσα;Η Φόνισσα παπαδιαμαντησ+
+M|6|23|2|el|False|21320.000|20320.000
+M|6|24|2|el|True|21143.399|20243.399
+C|6|24
+B|7|OL8W|Victor Hugo - Les Misérables|Les Misérables greek;Les Misérables hugo;Les Misérables;Les Misérables hugo+;Les Misérables hugo;Les Misérables;Les Misérables hugo+
+M|7|25|1|other|False|10480.000|10080.000
+C|7|-1
+B|8|OL9W|Jules Verne Jr - 20,000 Leagues Under the Sea|20 000 Leagues Under the Sea greek;20 000 Leagues Under the Sea verne;20 000 Leagues Under the Sea;20 000 Leagues Under the Sea verne+;20 000 Leagues Under the Sea verne;20 000 Leagues Under the Sea;20 000 Leagues Under the Sea verne+
+M|8|28|2|en|True|20254.189|20254.189
+C|8|28
+B|9|typed:τζειν ειρ|τζέιν έιρ|τζέιν έιρ;tzein eir;τζέιν έιρ+;τζέιν έιρ;tzein eir;τζέιν έιρ+
+M|9|29|1|el|False|11120.000|10220.000
+C|9|-1
+B|10|typed:moby dick|moby dick|moby dick greek;moby dick;moby dick+;moby dick;moby dick+
+M|10|31|1||False|10283.399|10183.399
+M|10|32|2||False|20292.877|20192.877
+C|10|32
+B|11|OL12W|Εύα Νικολαΐδου - Ouranos|Ouranos greek;Ouranos νικολαιδου;Ouranos;Ouranos νικολαιδου+;Ouranos νικολαιδου;Ouranos;Ouranos νικολαιδου+
+C|11|-1
+B|12|OL13W|Example Writer - It|It greek;It writer;It;It writer+;It writer;It;It writer+
+M|12|34|2|en|True|20205.708|20205.708
+C|12|34
+B|13|OL14W|Ανδρέας Ευαγγέλου - Κάτι Μεγάλο ώΰ & Κόρη|Κάτι Μεγάλο ώΰ Κόρη ευαγγελου;kati megalo oy kori eyaggelou;Κάτι Μεγάλο ώΰ Κόρη;Κάτι Μεγάλο ώΰ Κόρη ευαγγελου+;Κάτι Μεγάλο ώΰ Κόρη ευαγγελου;kati megalo oy kori eyaggelou;Κάτι Μεγάλο ώΰ Κόρη;Κάτι Μεγάλο ώΰ Κόρη ευαγγελου+
+C|13|-1
+W|https://openlibrary.org/search.json?q=language:gre&fields=key,title,author_name,first_publish_year,cover_i,ratings_average,editions,editions.title,editions.language,editions.cover_i&limit=100&page=1&lang=el&sort=trending
+W|https://openlibrary.org/trending/weekly.json?limit=40&page=1
+W|https://openlibrary.org/search.json?q=language:gre&fields=key,title,author_name,first_publish_year,cover_i,ratings_average,editions,editions.title,editions.language,editions.cover_i&limit=100&page=1&lang=el&sort=readinglog
+W|https://openlibrary.org/search.json?q=subject:"detective and mystery stories" language:eng&fields=key,title,author_name,first_publish_year,cover_i,ratings_average,editions,editions.title,editions.language,editions.cover_i&limit=100&page=1&lang=en&sort=readinglog
+W|https://openlibrary.org/search.json?q=subject:"detective and mystery stories"&fields=key,title,author_name,first_publish_year,cover_i,ratings_average,editions,editions.title,editions.language,editions.cover_i&limit=40&page=1&lang=en&sort=readinglog
+W|https://openlibrary.org/search.json?q=subject:fantasy&fields=key,title,author_name,first_publish_year,cover_i,ratings_average,editions,editions.title,editions.language,editions.cover_i&limit=40&page=1&sort=readinglog
+W|https://openlibrary.org/search.json?q=νησί  των&fields=key,title,author_name,first_publish_year,cover_i,ratings_average,editions,editions.title,editions.language,editions.cover_i&limit=40&page=1&lang=el
+W|https://openlibrary.org/search.json?q=island  2 language:gre&fields=key,title,author_name,first_publish_year,cover_i,ratings_average,editions,editions.title,editions.language,editions.cover_i&limit=100&page=1&lang=el
+W|https://openlibrary.org/search.json?q=island  2&fields=key,title,author_name,first_publish_year,cover_i,ratings_average,editions,editions.title,editions.language,editions.cover_i&limit=40&page=1&lang=el

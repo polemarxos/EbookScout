@@ -255,7 +255,7 @@ Public Module NetEngine
 
     ''' <summary>Starts a download that is kept, or goes on with it.</summary>
     Public Async Function AddAsync(d As DownloadItem, target As DownloadTarget, free As Long, Optional peers As String() = Nothing) As Task
-        Dim body As New JsonObject From {{"id", d.Id}, {"folder", d.Folder}, {"name", d.Name}, {"magnet", target.Magnet}, {"file", d.Inside}, {"free", free}}
+        Dim body As New JsonObject From {{"id", d.Id}, {"folder", d.Folder}, {"name", d.Name}, {"magnet", target.Magnet}, {"file", d.Inside}, {"free", free}, {"audio", d.Audio}, {"list", "m3u8"}}
         If target.Data IsNot Nothing Then body("torrent") = Convert.ToBase64String(target.Data)
         If peers IsNot Nothing Then body("peers") = New JsonArray(peers.Select(Function(p) CType(JsonValue.Create(p), JsonNode)).ToArray())
         Using cts As New CancellationTokenSource(20000)

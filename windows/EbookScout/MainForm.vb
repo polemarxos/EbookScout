@@ -12,8 +12,10 @@ Partial Public Class MainForm
     Private ReadOnly tFind As TextBox = Ui.Txt(300)
     Private ReadOnly lPage As Label = Ui.Lbl("", size:=17, bold:=True), lWall As Label = Ui.Lbl("", Ui.Dim2, 11), lEmpty As Label = Ui.Lbl("", Ui.Dim2, 10.5F), lStatus As Label = Ui.Lbl("", Ui.Dim2), lNote As Label = Ui.Lbl("", Ui.Tan)
     Private ReadOnly cShelf, cLang As ComboBox
-    Private ReadOnly bBooks, bMine, bGuide, bNet, bSettings As NavButton
+    Private ReadOnly bBooks, bMine, bGuide, bPhone, bNet, bSettings As NavButton
     Private ReadOnly bGet, bWeb, bClose, bDirect As Button
+    Private ReadOnly bRead, bHear As NavButton
+    Private _audio As Boolean
     Private ReadOnly pMine As ShelfPage
     Private ReadOnly body, pBook, pBooks As TableLayoutPanel
     Private ReadOnly _abouts As New Dictionary(Of String, String)
@@ -56,10 +58,12 @@ Partial Public Class MainForm
         bBooks = New NavButton(L("Books", "Βιβλία"), ChrW(&HE82D), Sub() ShowPage(False))
         bMine = New NavButton(L("My books", "Τα βιβλία μου"), ChrW(&HE8F1), Sub() ShowPage(True))
         bGuide = New NavButton(L("Add indexers", "Προσθήκη indexers"), ChrW(&HE710), AddressOf GuideClick)
+        bPhone = New NavButton(L("Connect phone", "Σύνδεση κινητού"), ChrW(&HE8EA), AddressOf PhoneClick)
         bNet = New NavButton(L("Network", "Δίκτυο"), ChrW(&HE774), AddressOf NetClick)
         bSettings = New NavButton(L("Settings", "Ρυθμίσεις"), ChrW(&HE713), AddressOf SettingsClick)
         bUpdate = Ui.Btn("", AddressOf UpdateClick, True) : bUpdate.Visible = False
         bGet = Ui.Btn(L("Download", "Λήψη"), AddressOf GetClick, True)
+        bRead = New NavButton("Ebook", "", Sub() Kind(False), True) With {.Chosen = True} : bHear = New NavButton("Audiobook", "", Sub() Kind(True), True)
         bWeb = Ui.Btn(L("Its web page", "Η ιστοσελίδα του"), Sub() If Chosen IsNot Nothing Then Ui.OpenShell(Chosen.InfoUrl))
         bClose = Ui.Btn("✕", Sub() CloseBook()) : bClose.AccessibleName = L("Close", "Κλείσιμο")
         bDirect = Ui.Btn("", Sub() OpenTyped()) : bDirect.Visible = False : bDirect.Margin = New Padding(0, 0, 8, 10)
@@ -95,7 +99,7 @@ Partial Public Class MainForm
         Dim host2 As New Panel With {.Dock = DockStyle.Fill, .Margin = New Padding(0, 0, 0, 10), .BackColor = Ui.Panel}
         lEmpty.AutoSize = False : lEmpty.Dock = DockStyle.Fill : lEmpty.TextAlign = ContentAlignment.MiddleCenter : lEmpty.BackColor = Ui.Panel : lEmpty.Padding = New Padding(30)
         host2.Controls.Add(lEmpty) : host2.Controls.Add(gRes)
-        pBook.Controls.Add(head, 0, 0) : pBook.Controls.Add(lNote, 0, 1) : pBook.Controls.Add(host2, 0, 2) : pBook.Controls.Add(Ui.Flow(bGet, bWeb), 0, 3)
+        pBook.Controls.Add(head, 0, 0) : pBook.Controls.Add(Ui.Stack(Ui.Flow(bRead, bHear), lNote), 0, 1) : pBook.Controls.Add(host2, 0, 2) : pBook.Controls.Add(Ui.Flow(bGet, bWeb), 0, 3)
         lNote.Text = L("No Greek release was found on your indexers. These are most likely in another language.", "Δεν βρέθηκε ελληνική έκδοση στους indexers σου. Αυτές είναι μάλλον σε άλλη γλώσσα.")
         lNote.Visible = False : AddHandler pBook.Resize, Sub() lNote.MaximumSize = New Size(Math.Max(100, pBook.Width - Look.Px(Me, 30)), 0)
 
@@ -117,7 +121,7 @@ Partial Public Class MainForm
         Controls.Add(root)
 
         grid.Badge = Function(b)
-                         Dim d = _down.Find(b)
+                         Dim d = If(_down.Find(b), _down.Find(b, True))
                          If d Is Nothing Then Return If(b.InGreek AndAlso _set.BookLanguage = "el" AndAlso Not TextTools.HasGreek(b.Title), L("Also in Greek", "Και στα ελληνικά"), "")
                          Return If(d.State = DownloadState.Done, L("Ready", "Έτοιμο"), If(d.State = DownloadState.Paused, L("Paused", "Σε παύση"), If(d.State = DownloadState.Choosing, L("Choose", "Διάλεξε"), L("On its way", "Κατεβαίνει"))))
                      End Function
@@ -152,7 +156,7 @@ Partial Public Class MainForm
         AddHandler gRes.CellDoubleClick, Sub(o, e) If e.RowIndex >= 0 Then GetClick(o, e)
         AddHandler KeyDown, Sub(o, e)
                                 If e.KeyCode = Keys.Escape AndAlso _book IsNot Nothing AndAlso Not pMine.Visible Then CloseBook()
-                                If e.KeyCode = Keys.F5 AndAlso _book IsNot Nothing Then _found.Remove(_book.Key()) : FindReleases()
+                                If e.KeyCode = Keys.F5 AndAlso _book IsNot Nothing Then _found.Remove(FoundKey(_book)) : FindReleases()
                                 If e.Control AndAlso e.KeyCode = Keys.F Then ShowPage(False) : tFind.Focus() : tFind.SelectAll()
                             End Sub
         AddHandler _down.Changed, Sub() If Not _closing AndAlso Not _demo Then SaveNow()
@@ -170,7 +174,7 @@ Partial Public Class MainForm
             x.MaximumSize = New Size(184, 0) : x.Font = New Font("Segoe UI", 8.75F) : x.Margin = New Padding(6, 6, 0, 0)
         Next
         lVersion.Margin = New Padding(3, 8, 0, 0) : lVersion.Font = lConn.Font : bUpdate.Margin = New Padding(4, 8, 0, 0)
-        Dim t = Ui.Stack(top, bBooks, bMine, New Panel With {.Height = 1, .Dock = DockStyle.Fill, .Margin = New Padding(0)}, bGuide, bNet, bSettings, lConn, lNet, bUpdate, lVersion)
+        Dim t = Ui.Stack(top, bBooks, bMine, New Panel With {.Height = 1, .Dock = DockStyle.Fill, .Margin = New Padding(0)}, bGuide, bPhone, bNet, bSettings, lConn, lNet, bUpdate, lVersion)
         t.AutoSize = False : t.BackColor = Ui.Panel : t.Padding = New Padding(10, 16, 10, 12)
         t.RowStyles(3) = New RowStyle(SizeType.Percent, 100)
         Return t
@@ -270,19 +274,30 @@ Partial Public Class MainForm
         grid.Choose(-1)
     End Sub
 
+    Private Function FoundKey(b As Book) As String
+        Return b.Key() & If(_audio, "+audio", "")
+    End Function
+
+    ''' <summary>To read or to listen to.</summary>
+    Private Sub Kind(audio As Boolean)
+        If _audio = audio Then Return
+        _audio = audio : bRead.Chosen = Not audio : bHear.Chosen = audio
+        FindReleases()
+    End Sub
+
     ''' <summary>Asks the indexers for the open book. It waits a moment, so that going quickly through many covers asks only for the last one.</summary>
     Private Async Sub FindReleases()
         _find?.Cancel() : _findError = ""
         Dim b = _book, c = _client
         FillReleases()
-        If _demo OrElse b Is Nothing OrElse c Is Nothing OrElse _found.ContainsKey(b.Key()) Then Return
-        Dim cts As New CancellationTokenSource()
+        If _demo OrElse b Is Nothing OrElse c Is Nothing OrElse _found.ContainsKey(FoundKey(b)) Then Return
+        Dim cts As New CancellationTokenSource(), key = FoundKey(b), audio = _audio
         _find = cts
         Try
             Await Task.Delay(400, cts.Token)
-            Dim l1 = Await c.SearchAsync(b, _set.Wish(), cts.Token)
+            Dim l1 = Await c.SearchAsync(b, _set.Wish(), cts.Token, audio)
             If cts.IsCancellationRequested OrElse _closing Then Return
-            _found(b.Key()) = l1
+            _found(key) = l1
         Catch ex As Exception When cts.IsCancellationRequested
         Catch ex As Exception
             If Not _closing Then _findError = Ui.Explain(ex) : DebugLog.Write("search", ex.Message)
@@ -296,7 +311,7 @@ Partial Public Class MainForm
     Private Sub FillReleases()
         gRes.Rows.Clear()
         If _book Is Nothing Then Return
-        Dim all As List(Of Release) = Nothing, have = _found.TryGetValue(_book.Key(), all)
+        Dim all As List(Of Release) = Nothing, have = _found.TryGetValue(FoundKey(_book), all)
         If have Then
             For Each r In all.Where(Function(x) x.Match > 0)
                 Dim row = gRes.Rows(gRes.Rows.Add(r.Title & If(r.IsPack, L("  (collection)", "  (συλλογή)"), ""), If(r.Format = "", "–", r.Format), LanguageOf(r), TextTools.FormatSize(r.Size), r.Seeders.ToString(), r.Indexer))
@@ -310,7 +325,7 @@ Partial Public Class MainForm
         Dim shown = If(have, all.Where(Function(x) x.Match > 0).ToList(), New List(Of Release))
         lNote.Visible = shown.Count > 0 AndAlso WantsGreek(_book) AndAlso Not shown.Any(Function(x) x.Language = "el")
         gRes.Visible = gRes.Rows.Count > 0 : lEmpty.Visible = gRes.Rows.Count = 0
-        lEmpty.Text = If(have, L("None of your indexers has this book.", "Κανένας indexer σου δεν έχει αυτό το βιβλίο.") & vbCrLf & vbCrLf & L("More indexers with books find more.", "Με περισσότερους indexers βιβλίων βρίσκεις περισσότερα."),
+        lEmpty.Text = If(have, If(_audio, L("None of your indexers has this audiobook.", "Κανένας indexer σου δεν έχει αυτό το audiobook."), L("None of your indexers has this book.", "Κανένας indexer σου δεν έχει αυτό το βιβλίο.")) & vbCrLf & vbCrLf & L("More indexers with books find more.", "Με περισσότερους indexers βιβλίων βρίσκεις περισσότερα."),
             If(_findError <> "", _findError & vbCrLf & vbCrLf & L("Press F5 to try again.", "Πάτησε F5 για νέα προσπάθεια."),
             If(_client Is Nothing, L("Waiting for Prowlarr. The search starts by itself.", "Αναμονή για το Prowlarr. Η αναζήτηση ξεκινά μόνη της."),
             If(_noIndexers, L("Add indexers first, so that there is somewhere to search. Press Add indexers on the left.", "Πρόσθεσε πρώτα indexers, για να υπάρχει πού να ψάξει. Πάτησε «Προσθήκη indexers» αριστερά."), L("Searching your indexers…", "Αναζήτηση στους indexers σου…")))))
@@ -337,14 +352,14 @@ Partial Public Class MainForm
     Private Sub Buttons()
         Dim r = Chosen, d = If(_book Is Nothing, Nothing, Kept(_book))
         Dim foreign = d Is Nothing AndAlso r IsNot Nothing AndAlso WantsGreek(_book) AndAlso r.Language <> "el" AndAlso r.Language <> ""
-        bGet.Text = If(foreign, If(r.Language = "en", If(r.LanguageGuessed, L("Download (probably English)", "Λήψη (μάλλον αγγλικά)"), L("Download (English)", "Λήψη (αγγλικά)")), L("Download (not Greek)", "Λήψη (όχι ελληνικά)")), If(d Is Nothing, L("Download", "Λήψη"), If(d.State = DownloadState.Done, L("Read", "Διάβασμα"), L("In My books", "Στα βιβλία μου"))))
+        bGet.Text = If(foreign, If(r.Language = "en", If(r.LanguageGuessed, L("Download (probably English)", "Λήψη (μάλλον αγγλικά)"), L("Download (English)", "Λήψη (αγγλικά)")), L("Download (not Greek)", "Λήψη (όχι ελληνικά)")), If(d Is Nothing, L("Download", "Λήψη"), If(d.State = DownloadState.Done, If(_audio, L("Listen", "Ακρόαση"), L("Read", "Διάβασμα")), L("In My books", "Στα βιβλία μου"))))
         bGet.Enabled = d IsNot Nothing OrElse (r IsNot Nothing AndAlso (_demo OrElse _client IsNot Nothing) AndAlso Not _getting)
         bWeb.Enabled = r IsNot Nothing AndAlso r.InfoUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)
     End Sub
 
     ''' <summary>The download of this book. One that turned out to be in another language does not stand in the way of a Greek one.</summary>
     Private Function Kept(b As Book) As DownloadItem
-        Dim d = _down.Find(b)
+        Dim d = _down.Find(b, _audio)
         Return If(d IsNot Nothing AndAlso d.State = DownloadState.Done AndAlso ShelfPage.IsForeign(d), Nothing, d)
     End Function
 
@@ -382,7 +397,7 @@ Partial Public Class MainForm
         Try
             Dim t = Await c.ResolveAsync(r, CancellationToken.None)
             If _closing Then Return
-            _down.Add(b, r.Title, t, _set.Folder())
+            _down.Add(b, r.Title, t, _set.Folder(), r.Audio)
             Say(L("On its way: ", "Κατεβαίνει: ") & b.Display())
         Catch ex As Exception
             If Not _closing Then Say(Ui.Explain(ex), True)
@@ -406,7 +421,7 @@ Partial Public Class MainForm
         If ShelfPage.IsForeign(d) Then
             Say(L("Ready, but it is not in Greek: ", "Έτοιμο, αλλά δεν είναι στα ελληνικά: ") & d.Book.Display(), True)
         Else
-            Say(L("Ready to read: ", "Έτοιμο για διάβασμα: ") & d.Book.Display())
+            Say(If(d.Audio, L("Ready to listen: ", "Έτοιμο για ακρόαση: "), L("Ready to read: ", "Έτοιμο για διάβασμα: ")) & d.Book.Display())
         End If
         Buttons() : grid.Invalidate()
     End Sub
@@ -430,6 +445,14 @@ Partial Public Class MainForm
         If Not File.Exists(d.File) Then ShelfPage.Gone(Me, d.File) : Return
         If DownloadManager.IsProtected(d.File) Then
             MessageBox.Show(Me, L("This book has copy protection (DRM). It opens only in the program of the shop that sold it.", "Αυτό το βιβλίο έχει προστασία αντιγραφής (DRM). Ανοίγει μόνο στο πρόγραμμα του καταστήματος που το πούλησε."), "EbookScout", MessageBoxButtons.OK, MessageBoxIcon.Information)
+            Return
+        End If
+        If d.Audio Then
+            Try
+                Ui.OpenShell(d.File)
+            Catch ex As Win32Exception
+                MessageBox.Show(Me, L("Windows has no program for this kind of sound yet. Install a player, for example VLC, and try again.", "Τα Windows δεν έχουν ακόμα πρόγραμμα για αυτό το είδος ήχου. Εγκατάστησε έναν player, π.χ. VLC, και δοκίμασε ξανά."), "EbookScout", MessageBoxButtons.OK, MessageBoxIcon.Information)
+            End Try
             Return
         End If
         Try

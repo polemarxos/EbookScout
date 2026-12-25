@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0
+
+First release, for Windows and Android.
+
+- **Android app.** The same shelves, search, languages and downloads as on Windows. It searches with the Prowlarr of your computer, and saves books in Download/EbookScout.
+- **Connect phone** (left menu, and Settings): a QR code that installs the Android app, and a QR code or four digits that connect it. Phones reach the computer only after this was pressed, and "Stop phone access" ends it.
+- **Audiobooks.** The page of a book has Ebook and Audiobook. An audiobook comes whole, also when it has one file for every chapter. On Android it plays in the app, also with the screen off, and goes on where you stopped. On Windows it opens in your player.
+- **Covers appear at once.** They are loaded together and before you scroll to them, and they are kept, so the next start shows the last shelf immediately.
+- **Export indexers** in Settings, next to Import indexers.
+- A Setup for Windows besides the portable zip, and new versions by themselves on both.
+
 ## 0.2.0 (not released)
 
 - The language of every release is shown before the download, also when its name does not say it ("Probably English"), and there is a note when no Greek one was found.

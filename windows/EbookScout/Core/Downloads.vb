@@ -20,6 +20,8 @@ End Enum
 Public Class DownloadItem
     Public Property Id As String = ""
     Public Property Book As New Book
+    ''' <summary>To listen to. Many parts lie in a folder of their own, and File is then its playlist.</summary>
+    Public Property Audio As Boolean
     Public Property Release As String = ""
     Public Property Magnet As String = ""
     Public Property Folder As String = ""
@@ -52,9 +54,15 @@ Public Class DownloadItem
         End Get
     End Property
 
+    <JsonIgnore> Public ReadOnly Property HasList As Boolean
+        Get
+            Return Audio AndAlso File.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase)
+        End Get
+    End Property
+
     <JsonIgnore> Public ReadOnly Property Format As String
         Get
-            Return Path.GetExtension(If(File <> "", File, Inside)).TrimStart("."c).ToUpperInvariant()
+            Return Path.GetExtension(If(File <> "" AndAlso Not HasList, File, Inside)).TrimStart("."c).ToUpperInvariant()
         End Get
     End Property
 End Class
@@ -96,10 +104,10 @@ Public Class DownloadManager
         Return n.Trim()
     End Function
 
-    Public Function Add(b As Book, release As String, target As DownloadTarget, folder As String) As DownloadItem
+    Public Function Add(b As Book, release As String, target As DownloadTarget, folder As String, Optional audio As Boolean = False) As DownloadItem
         Dim d As New DownloadItem With {
             .Id = Convert.ToHexString(Security.Cryptography.RandomNumberGenerator.GetBytes(8)).ToLowerInvariant(),
-            .Book = b, .Release = release, .Magnet = target.Magnet, .Folder = folder, .Name = CleanName(b.Display())}
+            .Book = b, .Audio = audio, .Release = release, .Magnet = target.Magnet, .Folder = folder, .Name = CleanName(b.Display())}
         If target.Magnet = "" Then
             Directory.CreateDirectory(_torrents)
             File.WriteAllBytes(TorrentFile(d), target.Data)
@@ -114,9 +122,9 @@ Public Class DownloadManager
     End Function
 
     ''' <summary>The download of this book that runs, waits or is ready.</summary>
-    Public Function Find(b As Book) As DownloadItem
+    Public Function Find(b As Book, Optional audio As Boolean = False) As DownloadItem
         Dim k = b.Key()
-        Return Items.FirstOrDefault(Function(d) d.Book.Key() = k AndAlso (d.Active OrElse d.State = DownloadState.Paused OrElse (d.State = DownloadState.Done AndAlso File.Exists(d.File))))
+        Return Items.FirstOrDefault(Function(d) d.Book.Key() = k AndAlso d.Audio = audio AndAlso (d.Active OrElse d.State = DownloadState.Paused OrElse (d.State = DownloadState.Done AndAlso File.Exists(d.File))))
     End Function
 
     Public Async Function PauseAsync(d As DownloadItem) As Task
@@ -150,12 +158,25 @@ Public Class DownloadManager
         Await NetEngine.DropAsync(d.Id, If(d.State = DownloadState.Done, "", d.Folder))
         Try
             If d.State <> DownloadState.Done AndAlso Directory.Exists(Parts(d)) Then Directory.Delete(Parts(d), True)
-            If files AndAlso d.State = DownloadState.Done AndAlso File.Exists(d.File) Then File.Delete(d.File)
+            If files AndAlso d.State = DownloadState.Done Then DeleteBook(d)
             If File.Exists(TorrentFile(d)) Then File.Delete(TorrentFile(d))
         Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException
         End Try
         RaiseEvent Changed()
     End Function
+
+    ''' <summary>Of an audiobook only the parts that its playlist names, and the folder only when nothing else is in it.</summary>
+    Private Shared Sub DeleteBook(d As DownloadItem)
+        If Not File.Exists(d.File) Then Return
+        Dim folder = Path.GetDirectoryName(d.File)
+        If d.HasList Then
+            For Each n In File.ReadAllLines(d.File).Where(Function(x) x <> "" AndAlso Not x.StartsWith("#"c) AndAlso Path.GetFileName(x) = x)
+                File.Delete(Path.Combine(folder, n))
+            Next
+        End If
+        File.Delete(d.File)
+        If d.HasList AndAlso Not Directory.EnumerateFileSystemEntries(folder).Any() Then Directory.Delete(folder)
+    End Sub
 
     Public Shared Function Parts(d As DownloadItem) As String
         Return Path.Combine(d.Folder, ".ebookscout-" & d.Id)
@@ -237,7 +258,7 @@ Public Class DownloadManager
     End Function
 
     Private Shared Async Function LookAsync(d As DownloadItem) As Task
-        d.Language = Await Task.Run(Function() BookLanguage.OfFile(d.File))
+        d.Language = If(d.Audio, "?", Await Task.Run(Function() BookLanguage.OfFile(d.File)))
     End Function
 
     ''' <summary>Books that came before the app looked at their language.</summary>

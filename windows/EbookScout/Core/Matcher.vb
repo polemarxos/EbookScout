@@ -19,10 +19,13 @@ Public Class Release
     ''' <summary>2 = surely this book, 1 = maybe, or a collection that may have it, 0 = something else.</summary>
     Public Property Match As Integer
 
-    ''' <summary>EPUB, PDF … or "" when the name does not say.</summary>
+    ''' <summary>It was found as an audiobook.</summary>
+    Public Property Audio As Boolean
+
+    ''' <summary>EPUB, PDF, MP3 … or "" when the name does not say.</summary>
     Public ReadOnly Property Format As String
         Get
-            Return BookMatcher.FormatOf(Title)
+            Return If(Audio, BookMatcher.AudioFormatOf(Title), BookMatcher.FormatOf(Title))
         End Get
     End Property
 
@@ -53,11 +56,14 @@ Public Module BookMatcher
     Private ReadOnly RePack As New Regex("\b(collection|collected|complete works|books|ebooks|bundle|pack|library|trilogy|omnibus|series|saga|anthology|bibliography|\d+ ?book|απαντα|συλλογη|βιβλια|τριλογια|sillogi|syllogi|vivlia)\b")
     Private ReadOnly ReAudio As New Regex("\b(audiobook|audiobooks|audio book|audio books|audible|m4b|mp3|flac|aac|unabridged|abridged|narrated|\d+ ?kbps|ηχητικο)\b")
     Private ReadOnly ReVideo As New Regex("\b(\d{3,4}p|x26[45]|h ?26[45]|hevc|xvid|bluray|blu ray|brrip|bdrip|webrip|web dl|hdtv|dvdrip|dvd|hdcam|s\d\de\d\d)\b|\b(flac|discography|repack|fitgirl|codex|nsw|ps[345]|xbox)\b")
+    Private ReadOnly ReFilm As New Regex("\b(\d{3,4}p|x26[45]|h ?26[45]|hevc|xvid|bluray|blu ray|brrip|bdrip|webrip|web dl|hdtv|dvdrip|hdcam|s\d\de\d\d|discography|repack|fitgirl|codex|nsw|ps[345]|xbox)\b")
+    Private ReadOnly ReSpoken As New Regex("\b(audiobook|audiobooks|audio book|audio books|audible|m4b|unabridged|abridged|narrated|read by|ηχητικο|ακουστικο)\b")
+    Private ReadOnly Sounds As String() = {"M4B", "MP3", "M4A", "FLAC", "AAC", "OGG", "OPUS"}
     Private ReadOnly ReGreek As New Regex("\b(greek|gr|ell|ελληνικα|ελληνικο|ellinika|ellhnika)\b")
     Private ReadOnly ReEnglish As New Regex("\b(english|eng|en)\b")
     Private ReadOnly ReOther As New Regex("\b(french|francais|fre|german|deutsch|ger|spanish|espanol|castellano|spa|esp|italian|italiano|ita|portuguese|portugues|russian|rus|polish|polski|dutch|nederlands|nl|swedish|turkish|hungarian|romanian|chinese|japanese|bulgarian|czech)\b|[\u0400-\u04ff\u4e00-\u9fff\u3040-\u30ff]")
     ''' <summary>Words around a title that say nothing about which book it is.</summary>
-    Private ReadOnly Noise As String() = ("epub mobi pdf fb2 cbz cbr djvu rtf txt lit ebook ebooks book novel by retail scan ocr illustrated edition ed revised updated anniversary 1st 2nd 3rd english eng en greek gr ell a the and or με του τησ των απο και libgen z lib zlib org kindle true converted fixed proper hq isbn unknown μυθιστορημα εκδοσεισ βιβλιο ελληνικα ελληνικο ellinika series part vol volume azw azw3").Split(" "c)
+    Private ReadOnly Noise As String() = ("epub mobi pdf fb2 cbz cbr djvu rtf txt lit ebook ebooks book novel by retail scan ocr illustrated edition ed revised updated anniversary 1st 2nd 3rd english eng en greek gr ell a the and or με του τησ των απο και libgen z lib zlib org kindle true converted fixed proper hq isbn unknown μυθιστορημα εκδοσεισ βιβλιο ελληνικα ελληνικο ellinika series part vol volume azw azw3 audiobook audiobooks audio audible unabridged abridged mp3 m4b m4a flac narrated read kbps 32kbps 64kbps 96kbps 128kbps ηχητικο ακουστικο").Split(" "c)
     Private ReadOnly AllNoise As HashSet(Of String) = Noise.Concat(Noise.Select(AddressOf TextTools.Sound)).ToHashSet()
     Private ReadOnly ReNumber As New Regex("^v?\d+(th)?$")
 
@@ -96,6 +102,17 @@ Public Module BookMatcher
         Dim t = TextTools.Normalize(title)
         If ReAudio.IsMatch(t) OrElse ReVideo.IsMatch(t) Then Return FormatOf(title) = "" OrElse ReVideo.IsMatch(t)
         Return anyKind AndAlso FormatOf(title) = "" AndAlso Not Regex.IsMatch(t, "\be ?books?\b") AndAlso size > 300_000_000
+    End Function
+
+    Public Function AudioFormatOf(title As String) As String
+        Dim t = " " & TextTools.Normalize(title) & " "
+        Return If(Sounds.FirstOrDefault(Function(f) t.Contains(" " & f.ToLowerInvariant() & " ")), "")
+    End Function
+
+    ''' <summary>The same question for a search of audiobooks: films, games, and books to read that were put in the wrong place. Outside the place for audiobooks the name has to say that it is one.</summary>
+    Public Function IsNotAudio(title As String, anyKind As Boolean) As Boolean
+        Dim t = TextTools.Normalize(title), spoken = ReSpoken.IsMatch(t)
+        Return ReFilm.IsMatch(t) OrElse (Not spoken AndAlso (anyKind OrElse (FormatOf(title) <> "" AndAlso AudioFormatOf(title) = "")))
     End Function
 
     ''' <summary>The title without what comes after a colon or in brackets, because releases seldom have that.</summary>
@@ -189,6 +206,7 @@ Public Module BookMatcher
         If format <> "" AndAlso format = wish.Format Then Return 400
         Select Case format
             Case "EPUB" : Return 300
+            Case "M4B", "MP3" : Return 250
             Case "PDF" : Return 200
             Case "" : Return 180
             Case "AZW3", "MOBI" : Return 150

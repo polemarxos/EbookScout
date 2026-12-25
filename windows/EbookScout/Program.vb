@@ -32,6 +32,7 @@ Public Module Program
         Application.SetCompatibleTextRenderingDefault(False)
         If args.Length >= 2 AndAlso args(0) = "--screenshots" Then Screenshots(args(1)) : Return
         If args.Length >= 3 AndAlso args(0) = "--finish-update" Then FinishUpdate(args(1), args(2), args.Contains("quiet")) : Return
+        If args.Length >= 1 AndAlso args(0) = "--uninstall" Then Uninstall(args.Contains("silent")) : Return
         Ui.Greek = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName = "el"
         Dim mine As Boolean
         Dim m As Mutex, ask As EventWaitHandle
@@ -98,11 +99,31 @@ Public Module Program
         Using held As New Mutex(True, MarkOf(target.TrimEnd("\"c) & "\"), mine)
             Try
                 Updater.Replace(AppContext.BaseDirectory, target)
+                NoteVersion(target)
             Catch ex As Exception
                 MessageBox.Show("EbookScout: " & ex.Message & vbCrLf & "https://github.com/" & Updater.Repo & "/releases", "EbookScout", MessageBoxButtons.OK, MessageBoxIcon.Error)
             End Try
         End Using
         If Not quiet1 Then Process.Start(New ProcessStartInfo(Path.Combine(target, "EbookScout.exe")) With {.UseShellExecute = False, .WorkingDirectory = target})?.Dispose()
+    End Sub
+
+    ''' <summary>An installed copy that updated itself: the list of programs in Windows shows the new number.</summary>
+    Private Sub NoteVersion(target As String)
+        Try
+            Using k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Software\Microsoft\Windows\CurrentVersion\Uninstall\{B2C7F4D1-6A3E-4F58-9D0B-7E41A9C6E530}_is1", True)
+                If k Is Nothing OrElse Not String.Equals(TryCast(k.GetValue("InstallLocation"), String)?.TrimEnd("\"c), target.TrimEnd("\"c), StringComparison.OrdinalIgnoreCase) Then Return
+                k.SetValue("DisplayVersion", Current.ToString(3)) : k.SetValue("DisplayName", "EbookScout " & Current.ToString(3))
+            End Using
+        Catch ex As Exception When TypeOf ex Is UnauthorizedAccessException OrElse TypeOf ex Is Security.SecurityException OrElse TypeOf ex Is IOException
+        End Try
+    End Sub
+
+    ''' <summary>Called by the uninstaller. Windows asks for administrator rights only when there is a firewall rule to take back.</summary>
+    Private Sub Uninstall(silent As Boolean)
+        If silent Then Return
+        Task.Run(Async Function()
+                     If Await Firewall.HasRuleAsync() Then Await Firewall.ElevateAsync(Firewall.RemoveCommand)
+                 End Function).Wait(60000)
     End Sub
 
     Private Sub RemoveUpdate()
@@ -156,6 +177,9 @@ Public Module Program
             Next
             Using f As New SettingsForm(New Settings With {.SrvUser = "ebookscout", .SrvPass = "example-only"}, Nothing, Sub() Return, Nothing, Sub() Return)
                 f.Show() : Pump(300) : Snap(f, Path.Combine(dir, "settings-" & tag & ".png"))
+            End Using
+            Using f As New ConnectForm("ebookscout://pair?example", "192.168.1.10:9997", Nothing)
+                f.Show() : Pump(300) : f.Demo() : Pump(200) : Snap(f, Path.Combine(dir, "connect-" & tag & ".png"))
             End Using
             Using f As New GuideForm(Sub() Return)
                 f.Show() : Pump(300) : Snap(f, Path.Combine(dir, "guide-" & tag & ".png"))

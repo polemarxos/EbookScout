@@ -7,3 +7,8 @@ TestResults/
 net/build/
 windows/EbookScout/tools/
 android/app/src/*/jniLibs/
+local.properties
+.gradle/
+android/build/
+android/app/build/
+.kotlin/

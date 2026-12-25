@@ -4,15 +4,17 @@
 
 **Ελληνικά** · [English](#english)
 
-Βρίσκεις ένα βιβλίο, και το EbookScout το ψάχνει στους indexers του δικού σου [Prowlarr](https://prowlarr.com) και το κατεβάζει. Για **Windows**.
+Βρίσκεις ένα βιβλίο, και το EbookScout το ψάχνει στους indexers του δικού σου [Prowlarr](https://prowlarr.com) και το κατεβάζει. Για **Windows** και **Android**.
 
-> Βρίσκεται σε ανάπτυξη. Δεν υπάρχει ακόμα έκδοση για λήψη.
+**[Λήψη](https://github.com/polemarxos/EbookScout/releases/latest)** · Windows: `EbookScout-Setup` ή `EbookScout-win-x64.zip` (φορητό) · Android: [`EbookScout.apk`](https://github.com/polemarxos/EbookScout/releases/latest/download/EbookScout.apk)
 
 ![Βιβλία](docs/windows-books-el.png)
 
 ![Σελίδα βιβλίου](docs/windows-book-el.png)
 
 ![Τα βιβλία μου](docs/windows-my-books-el.png)
+
+<p align="center"><img src="docs/android-books-el.png" width="24%" alt="Βιβλία στο κινητό"> <img src="docs/android-book-el.png" width="24%" alt="Σελίδα βιβλίου"> <img src="docs/android-listen-el.png" width="24%" alt="Audiobook"> <img src="docs/android-mine-el.png" width="24%" alt="Τα βιβλία μου"></p>
 
 ## Τι κάνει
 
@@ -22,16 +24,25 @@
 - **Η γλώσσα φαίνεται** πριν τη λήψη, και μετά ελέγχεται μέσα στο ίδιο το βιβλίο.
 - **Μόνο το βιβλίο που ζήτησες,** ακόμα και από torrent με εκατοντάδες. Αν δεν είναι σίγουρο ποιο είναι, σε ρωτά.
 - **Μόνο βιβλία:** EPUB, PDF, MOBI, AZW3, FB2, TXT, RTF, DJVU, CBZ, CBR. Ελέγχεται και το περιεχόμενο, όχι μόνο η κατάληξη.
+- **Audiobooks:** ολόκληρα, και με πολλά αρχεία. Στο κινητό παίζουν μέσα στην εφαρμογή και συνεχίζουν από εκεί που σταμάτησες.
 - **Δικό του Prowlarr,** που κατεβαίνει και στήνεται μόνο του. Δεν ενοχλεί άλλο Prowlarr στον ίδιο υπολογιστή.
+- **Indexers:** εισαγωγή και εξαγωγή από τις Ρυθμίσεις.
 - **Δίκτυο:** όλα μόνο από μία διεπαφή δικτύου ή μόνο μέσω WireGuard. Αν είναι εκτός, δεν στέλνεται τίποτα.
+
+## Στο κινητό
+
+1. Στον υπολογιστή πάτησε «Σύνδεση κινητού» και σάρωσε το πρώτο QR για να εγκαταστήσεις την εφαρμογή.
+2. Στο κινητό πάτησε το εικονίδιο του υπολογιστή και σάρωσε το δεύτερο QR, ή γράψε τα τέσσερα ψηφία.
+
+Οι δύο συσκευές πρέπει να είναι στο ίδιο δίκτυο του σπιτιού, και το EbookScout ανοιχτό στον υπολογιστή όσο ψάχνεις. Τα βιβλία που κατέβηκαν ανοίγουν παντού.
 
 Το EbookScout δεν περιέχει βιβλία ούτε indexers. Κατέβαζε μόνο ό,τι έχεις δικαίωμα.
 
 ## English
 
-You find a book, and EbookScout looks for it on the indexers of your own [Prowlarr](https://prowlarr.com) and downloads it. For **Windows**.
+You find a book, and EbookScout looks for it on the indexers of your own [Prowlarr](https://prowlarr.com) and downloads it. For **Windows** and **Android**.
 
-> In development. There is no release to download yet.
+**[Download](https://github.com/polemarxos/EbookScout/releases/latest)** · Windows: `EbookScout-Setup` or `EbookScout-win-x64.zip` (portable) · Android: [`EbookScout.apk`](https://github.com/polemarxos/EbookScout/releases/latest/download/EbookScout.apk)
 
 ![Page of a book](docs/windows-book-en.png)
 
@@ -41,17 +52,23 @@ You find a book, and EbookScout looks for it on the indexers of your own [Prowla
 - **The language is shown** before the download, and checked inside the book itself afterwards.
 - **Only the book you asked for,** even from a torrent with hundreds. When it is not sure which one it is, it asks.
 - **Only books:** EPUB, PDF, MOBI, AZW3, FB2, TXT, RTF, DJVU, CBZ, CBR. The content is checked too, not only the file name.
+- **Audiobooks:** whole, also with many files. On the phone they play in the app and go on where you stopped.
 - **Its own Prowlarr,** downloaded and set up by itself. It leaves any other Prowlarr on the computer alone.
+- **Indexers:** import and export in Settings.
 - **Network:** everything only through one network interface, or only through WireGuard. When that is down, nothing is sent.
+
+On the phone: press Connect phone on the computer, scan the first QR code to install the app, then in the app press the computer icon and scan the second one or type the four digits. Both must be on the same home network, and EbookScout has to be open on the computer while you search.
 
 EbookScout contains no books and no indexers. Download only what you have the right to.
 
 ## Build
 
-Go and the .NET 10 SDK are needed.
+Go and the .NET 10 SDK are needed, and for Android a JDK 17 and the Android SDK with NDK 27.
 
 ```
 net/build.sh windows
 dotnet test windows/tests/EbookScout.Tests
 dotnet publish windows/EbookScout -c Release -r win-x64 --self-contained true -o out/EbookScout
+net/build.sh android
+cd android && ./gradlew assembleDebug
 ```

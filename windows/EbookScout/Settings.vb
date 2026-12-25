@@ -25,6 +25,10 @@ Public Class Settings
     Public Property SrvNet As Integer = -1
     Public Property SrvCard As String = ""
     Public Property SrvWireGuard As String = ""
+    ''' <summary>Phones of the home may reach Prowlarr. Off until "Connect phone" is pressed.</summary>
+    Public Property PhonesOn As Boolean
+    Public Property PhonePort As Integer
+    Public Property PhoneKey As String = ""
     Public Property NoticeSeen As Boolean
     Public Property AutoUpdate As Boolean = True
     Public Property DebugLog As Boolean = True

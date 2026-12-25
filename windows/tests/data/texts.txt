@@ -1,0 +1,5 @@
+el|Μια φορά κι έναν καιρό ζούσε σε ένα μικρό χωριό ένας γέρος ψαράς που αγαπούσε τη θάλασσα.
+en|Once upon a time there was an old man who lived by the sea, and he was happy with his boat and the wind.
+other|Es war einmal ein alter Fischer, der lebte am Meer und liebte sein kleines Boot sehr.
+other|Жил был старик у самого синего моря и ловил неводом рыбу каждый день.
+?|Short

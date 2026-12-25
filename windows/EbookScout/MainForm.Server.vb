@@ -21,7 +21,7 @@ Partial Public Class MainForm
         MyBase.OnShown(e)
         If _demo OrElse _begun Then Return
         _begun = True
-        _server.WantDebug = _set.DebugLog
+        _server.WantDebug = _set.DebugLog : _server.WantLan = _set.PhonesOn
         Dim wall As Task = Nothing
         If _set.Net = NetMode.Direct Then wall = LoadWallAsync(True)
         Await StartNetAsync(True)
@@ -32,6 +32,7 @@ Partial Public Class MainForm
         If _closing Then Return
         DownTimer.Start()
         Await ServerAsync()
+        If Not _closing Then StartPhones()
         If _closing Then Return
         _nextServerUpdate = Date.Now.AddMinutes(10)
         Watch.Start()
@@ -84,6 +85,8 @@ Partial Public Class MainForm
                 ElseIf Not Await _server.IsRunningAsync() Then
                     Tell(L("Starting Prowlarr…", "Ξεκινά το Prowlarr…"), Ui.Dim2)
                     Await _server.StartAsync(_stop.Token)
+                Else
+                    Await _server.SettleAsync()
                 End If
                 Await ProxyAsync() : Await LoginAsync()
                 url = _server.LocalUrl : key = _server.ApiKey
@@ -229,9 +232,9 @@ Partial Public Class MainForm
     End Sub
 
     Private Async Sub SettingsClick(o As Object, e As EventArgs)
-        Dim lang = _set.Language, other1 = _set.OtherUrl & "|" & _set.OtherKey, wish = _set.BookFormat
+        Dim phone = False, lang = _set.Language, other1 = _set.OtherUrl & "|" & _set.OtherKey, wish = _set.BookFormat
         Using f As New SettingsForm(_set, _server, AddressOf OpenProwlarr, AddressOf TakeIndexersAsync, AddressOf SaveLog)
-            f.ShowDialog(Me)
+            f.ShowDialog(Me) : phone = f.ThenPhone
         End Using
         If _closing Then Return
         DebugLog.Enabled = _set.DebugLog
@@ -243,6 +246,7 @@ Partial Public Class MainForm
             If Other AndAlso _server.IsInstalled Then Await _server.StopAsync()
             Await ServerAsync()
         End If
+        If phone AndAlso Not _closing Then PhoneClick(bPhone, EventArgs.Empty)
     End Sub
 
     Private Async Function TakeIndexersAsync(file As String) As Task(Of String)
@@ -335,6 +339,7 @@ Partial Public Class MainForm
         _closing = True
         Watch.Stop() : DownTimer.Stop() : typing.Stop() : _find?.Cancel() : _stop.Cancel()
         If _demo Then Return
+        _phones?.Dispose() : _beacon?.Dispose()
         SaveNow()
         If _ready <> "" AndAlso Program.NextExe = "" AndAlso Not Program.Restart AndAlso e.CloseReason <> CloseReason.WindowsShutDown Then Program.NextExe = _ready : Program.Quiet = True
         If Program.Restart OrElse Not _server.IsInstalled OrElse Other OrElse e.CloseReason = CloseReason.WindowsShutDown Then Return

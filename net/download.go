@@ -58,7 +58,9 @@ type addRequest struct {
 	File    string   `json:"file"` // path inside the torrent, when it was chosen before
 	ID      string   `json:"id"`
 	Folder  string   `json:"folder"`
-	Name    string   `json:"name"` // without extension
+	Name    string   `json:"name"`  // without extension
+	Audio   bool     `json:"audio"` // an audiobook: all parts of it are taken
+	List    string   `json:"list"`  // ending of the playlist that is written for many parts
 }
 
 var goodID = regexp.MustCompile(`^[a-z0-9]{6,40}$`)
@@ -156,35 +158,63 @@ func (a *App) download(j *Job, q addRequest) (string, error) {
 		}
 	}
 	var list []Entry
-	i := -1
+	var sets []Set
+	pick := -1
 	for n, f := range t.Files() {
-		if !isBook(f.Path()) || f.Length() == 0 {
-			continue
+		if f.Length() > 0 && (!q.Audio && isBook(f.Path()) || q.Audio && isAudio(f.Path())) {
+			list = append(list, Entry{n, f.Path(), f.Length()})
 		}
-		list = append(list, Entry{n, f.Path(), f.Length()})
-		if f.Path() == q.File {
-			i = n
+	}
+	if q.Audio {
+		sets = audioSets(list)
+		list = nil
+		for _, s := range sets {
+			list = append(list, s.Entry)
+		}
+	} else {
+		for _, e := range list {
+			sets = append(sets, Set{Entry: e, files: []int{e.Index}, names: []string{path.Base(e.Path)}})
 		}
 	}
 	if len(list) == 0 {
 		return "nobook", nil
 	}
-	if i < 0 {
+	for n, e := range list {
+		if e.Path == q.File {
+			pick = n
+		}
+	}
+	if pick < 0 {
 		a.set(j, func() { j.State, j.Books = "choosing", list })
 		select {
-		case i = <-j.chosen:
+		case i := <-j.chosen:
+			for n, e := range list {
+				if e.Index == i {
+					pick = n
+				}
+			}
 		case <-j.stop:
 			return "", nil
 		}
 	}
-	f := t.Files()[i]
+	set := sets[pick]
 	if q.Free <= 0 {
 		q.Free = roomIn(j.dir)
 	}
-	if !resumed && q.Free > 0 && q.Free < f.Length()+50_000_000 {
+	if !resumed && q.Free > 0 && q.Free < set.Size+50_000_000 {
 		return "space", nil
 	}
-	a.set(j, func() { j.State, j.Size, j.Books = "loading", f.Length(), nil })
+	var files []*torrent.File
+	for _, n := range set.files {
+		files = append(files, t.Files()[n])
+	}
+	have := func() (n int64) {
+		for _, f := range files {
+			n += f.BytesCompleted()
+		}
+		return
+	}
+	a.set(j, func() { j.State, j.Size, j.Books = "loading", set.Size, nil })
 	if resumed { // first see which parts are good, so that they are not asked for again
 		ctx, cancel := context.WithCancel(context.Background())
 		go func() {
@@ -194,26 +224,30 @@ func (a *App) download(j *Job, q addRequest) (string, error) {
 			case <-ctx.Done():
 			}
 		}()
-		for n := f.BeginPieceIndex(); n < f.EndPieceIndex() && ctx.Err() == nil; n++ {
-			t.Piece(n).VerifyDataContext(ctx)
-			a.set(j, func() { j.Have = f.BytesCompleted() })
+		for _, f := range files {
+			for n := f.BeginPieceIndex(); n < f.EndPieceIndex() && ctx.Err() == nil; n++ {
+				t.Piece(n).VerifyDataContext(ctx)
+				a.set(j, func() { j.Have = have() })
+			}
 		}
 		cancel()
 	}
-	f.Download()
-	logf("download %s: %d books, takes one of %d KB, has %d KB", j.ID, len(list), f.Length()>>10, f.BytesCompleted()>>10)
+	for _, f := range files {
+		f.Download()
+	}
+	logf("download %s: %d books, takes one of %d KB in %d files, has %d KB", j.ID, len(list), set.Size>>10, len(files), have()>>10)
 	last, at, noted := int64(0), time.Now(), time.Now()
-	for f.BytesCompleted() < f.Length() {
+	for have() < set.Size {
 		select {
 		case <-tick.C:
 			s := t.Stats()
 			got := s.BytesReadData.Int64()
 			a.set(j, func() {
-				j.Have, j.Peers = f.BytesCompleted(), s.ActivePeers
+				j.Have, j.Peers = have(), s.ActivePeers
 				j.Speed = int64(float64(got-last) / time.Since(at).Seconds())
 			})
 			if time.Since(noted) > time.Minute {
-				logf("download %s: %d%%, %d of %d known peers, %d KB/s", j.ID, f.BytesCompleted()*100/f.Length(), s.ActivePeers, s.TotalPeers, int64(float64(got-last)/time.Since(at).Seconds())>>10)
+				logf("download %s: %d%%, %d of %d known peers, %d KB/s", j.ID, have()*100/set.Size, s.ActivePeers, s.TotalPeers, int64(float64(got-last)/time.Since(at).Seconds())>>10)
 				noted = time.Now()
 			}
 			last, at = got, time.Now()
@@ -223,17 +257,29 @@ func (a *App) download(j *Job, q addRequest) (string, error) {
 			return "", nil
 		}
 	}
-	from := filepath.Join(j.dir, filepath.FromSlash(f.Path()))
 	end()
-	if _, err := os.Stat(from); err != nil {
-		from += ".part"
+	var from []string
+	for _, f := range files {
+		p := filepath.Join(j.dir, filepath.FromSlash(f.Path()))
+		if _, err := os.Stat(p); err != nil {
+			p += ".part"
+		}
+		ext := strings.ToLower(path.Ext(f.Path()))
+		if !q.Audio && !looksRight(p, ext) || q.Audio && !soundsRight(p, ext) {
+			removeAll(j.dir)
+			return "notbook", nil
+		}
+		from = append(from, p)
 	}
-	ext := strings.ToLower(path.Ext(f.Path()))
-	if !looksRight(from, ext) {
-		removeAll(j.dir)
-		return "notbook", nil
+	var to string
+	if len(from) == 1 {
+		to, err = place(from[0], q.Folder, q.Name, strings.ToLower(path.Ext(files[0].Path())))
+	} else {
+		if q.List != "txt" {
+			q.List = "m3u8"
+		}
+		to, err = gather(j.dir, q.Folder, q.Name, q.List, from, set.names)
 	}
-	to, err := place(from, q.Folder, q.Name, ext)
 	if err != nil {
 		return "disk", err
 	}
@@ -255,14 +301,17 @@ func place(from, folder, name, ext string) (string, error) {
 		}
 		to = filepath.Join(folder, fmt.Sprintf("%s (%d)%s", name, n, ext))
 	}
-	var err error
+	return to, patientRename(from, to)
+}
+
+func patientRename(from, to string) (err error) {
 	for i := 0; i < 40; i++ { // an antivirus can hold a new file for a moment
 		if err = os.Rename(from, to); err == nil {
-			return to, nil
+			return nil
 		}
 		time.Sleep(250 * time.Millisecond)
 	}
-	return "", err
+	return err
 }
 
 func removeAll(dir string) {

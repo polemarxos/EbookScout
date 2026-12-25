@@ -45,9 +45,9 @@ Public Class ShelfPage
             Case DownloadState.Choosing : Return L("Many books in this torrent. Choose which one.", "Πολλά βιβλία σε αυτό το torrent. Διάλεξε ποιο.")
             Case DownloadState.Paused : Return L("Paused", "Σε παύση") & If(d.Percent > 0, $" · {d.Percent}%", "")
             Case DownloadState.Failed : Return Ui.Explain(New NetException(d.ErrorCode, d.ErrorText))
-            Case DownloadState.Done : Return L("Ready", "Έτοιμο") & If(d.Format = "", "", " · " & d.Format) & If(Ui.LanguageText(d.Language) = "", "", " · " & Ui.LanguageText(d.Language))
+            Case DownloadState.Done : Return If(d.Audio, L("Audiobook, ready", "Audiobook, έτοιμο"), L("Ready", "Έτοιμο")) & If(d.Format = "", "", " · " & d.Format) & If(Ui.LanguageText(d.Language) = "", "", " · " & Ui.LanguageText(d.Language))
         End Select
-        Return $"{d.Percent}% · " & If(d.Speed > 0, TextTools.FormatSize(d.Speed) & "/s", L("no data right now", "χωρίς δεδομένα τώρα")) & " · " & d.Peers & L(" peers", " συνδέσεις")
+        Return If(d.Audio, "Audiobook · ", "") & $"{d.Percent}% · " & If(d.Speed > 0, TextTools.FormatSize(d.Speed) & "/s", L("no data right now", "χωρίς δεδομένα τώρα")) & " · " & d.Peers & L(" peers", " συνδέσεις")
     End Function
 
     ''' <summary>It was opened by its Greek title, and what came is in another language.</summary>
@@ -65,7 +65,7 @@ Public Class ShelfPage
 
     Private Sub Buttons()
         Dim d = rows.Chosen
-        bOpen.Text = If(d IsNot Nothing AndAlso d.State = DownloadState.Choosing, L("Choose the book…", "Επιλογή βιβλίου…"), L("Read", "Διάβασμα"))
+        bOpen.Text = If(d IsNot Nothing AndAlso d.State = DownloadState.Choosing, L("Choose the book…", "Επιλογή βιβλίου…"), If(d IsNot Nothing AndAlso d.Audio, L("Listen", "Ακρόαση"), L("Read", "Διάβασμα")))
         bOpen.Enabled = d IsNot Nothing AndAlso (d.State = DownloadState.Done OrElse d.State = DownloadState.Choosing)
         bFolder.Enabled = d IsNot Nothing AndAlso d.State = DownloadState.Done
         bRemove.Enabled = d IsNot Nothing

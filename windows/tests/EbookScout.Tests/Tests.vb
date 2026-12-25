@@ -289,6 +289,17 @@ Public Class TwoServersTests
                 Assert.InRange(mine.Port, 9896, 9946)
                 Await mine.FirstStartAsync("a-password-12", ct)
                 Assert.True(Await mine.IsRunningAsync())
+                ' Indexers of CineScout come in, are saved, and the saved file brings them in again without doubles.
+                Dim sister = Path.Combine(root, "sister.json"), saved = Path.Combine(root, "saved.json"), mineNow As New ProwlarrClient(mine.LocalUrl, mine.ApiKey)
+                Assert.Equal(0, mine.SaveIndexers(saved)) : Assert.False(File.Exists(saved))
+                File.WriteAllText(sister, "{""file"":""cinescout-indexers"",""version"":1,""Tags"":[{""Id"":7,""Label"":""books""}],""Indexers"":[{""Id"":3,""Name"":""Example Books"",""Implementation"":""Torznab"",""ConfigContract"":""TorznabSettings"",""Settings"":""{\""baseUrl\"":\""https://books.example.org\"",\""apiPath\"":\""/api\"",\""apiKey\"":\""example-key\""}"",""Enable"":1,""Priority"":25,""AppProfileId"":1,""Tags"":""[7]""}]}")
+                Assert.Equal((1, 0), Await mine.ImportIndexersAsync(sister, ct))
+                Assert.Equal(1, Await mineNow.CountAsync("indexer", ct))
+                Assert.Equal(1, mine.SaveIndexers(saved))
+                Assert.Contains("ebookscout-indexers", File.ReadAllText(saved)) : Assert.Contains("example-key", File.ReadAllText(saved)) : Assert.Contains("books", File.ReadAllText(saved))
+                Assert.Equal((0, 1), Await mine.ImportIndexersAsync(saved, ct))
+                Assert.Equal(1, Await mineNow.CountAsync("indexer", ct))
+                Await c.VersionAsync(ct)
                 Dim x = XDocument.Load(Path.Combine(mine.DataDir, "config.xml")).Root
                 Assert.Equal("False", x.Element("UpdateAutomatically").Value)
                 Assert.Equal("Prowlarr EbookScout", x.Element("InstanceName").Value)
