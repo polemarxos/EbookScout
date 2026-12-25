@@ -1,0 +1,56 @@
+name: Build
+
+# Every push builds and tests. Nothing is released from here.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: net/go.mod
+          cache-dependency-path: net/go.sum
+      - name: Network engine
+        shell: bash
+        run: |
+          net/build.sh windows
+          cd net && go test ./...
+      - name: Test, with two real Prowlarr side by side
+        env:
+          PROWLARR_LIVE: '1'
+          CATALOGUE_LIVE: '1'
+        run: dotnet test windows/tests/EbookScout.Tests -c Release --logger "console;verbosity=normal"
+      - name: From a torrent to a book
+        shell: bash
+        run: |
+          export EBOOKSCOUT_SEED="$(cygpath -m "$RUNNER_TEMP")/seed" EBOOKSCOUT_ENGINE="$(cygpath -m "$PWD")/windows/EbookScout/tools/ebookscout-net.exe"
+          mkdir -p "$EBOOKSCOUT_SEED"
+          (cd net && go test -run TestSeedForApp . > "$EBOOKSCOUT_SEED/seed.log" 2>&1) &
+          dotnet test windows/tests/EbookScout.Tests -c Release --no-build --filter FullyQualifiedName~DownloadTests --logger "console;verbosity=normal"
+          test -f "$EBOOKSCOUT_SEED/stop"
+      - name: Publish and open the windows
+        shell: pwsh
+        run: |
+          dotnet publish windows/EbookScout -c Release -r win-x64 --self-contained true -p:DebugType=none -o out/EbookScout
+          if ($LASTEXITCODE) { exit 1 }
+          $p = Start-Process out/EbookScout/EbookScout.exe -ArgumentList '--screenshots','shots' -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'The app did not finish' }
+          if ($p.ExitCode -ne 0 -or (Get-ChildItem shots/*.png).Count -ne 16) { throw "Screenshots failed ($($p.ExitCode))" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots

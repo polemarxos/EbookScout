@@ -121,6 +121,24 @@ Public Class BookTests
         Assert.Contains("&lang=el", Catalog.Address("Δράκουλας", "el", 1))
     End Sub
 
+    ''' <summary>The real catalogue. Only with CATALOGUE_LIVE=1.</summary>
+    <Fact>
+    Public Async Function AsksTheRealCatalogue() As Task
+        If Environment.GetEnvironmentVariable("CATALOGUE_LIVE") <> "1" Then Return
+        Dim ct = CancellationToken.None
+        Dim l = Await Catalog.SearchAsync("Dracula Stoker", "", 1, ct)
+        Dim d = l.First(Function(x) x.Title = "Dracula")
+        Assert.Contains("Stoker", d.Author)
+        Assert.True(d.Cover > 0 AndAlso d.Year = 1897, $"{d.Cover} {d.Year}")
+        Assert.NotEqual("", Await Catalog.AboutAsync(d.Id, ct))
+        Assert.True((Await Catalog.CoverAsync(d.Cover, ct)).Length > 1000)
+        For Each s In {"trending", "greek", "crime"}
+            Dim shelf = Await Catalog.ShelfAsync(s, "", 1, ct)
+            Console.WriteLine($"{s}: {shelf.Count} books, {shelf.Where(Function(x) TextTools.HasGreek(x.Title)).Count()} with a Greek title, {shelf.Where(Function(x) x.Cover > 0).Count()} with a cover")
+            Assert.True(shelf.Count > 10, s)
+        Next
+    End Function
+
     <Fact>
     Public Sub SaysWhenABookIsProtected()
         Dim n = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") & ".epub")
