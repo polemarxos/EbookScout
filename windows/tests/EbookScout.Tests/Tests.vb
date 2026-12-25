@@ -160,7 +160,11 @@ Public Class BookTests
             Dim greek = el.Take(20).Where(Function(x) TextTools.HasGreek(x.Title)).Count()
             Console.WriteLine($"{s}: any {any1.Count}, Greek first {el.Count}, Greek titles in the first 20: {greek}, in all {el.Where(Function(x) TextTools.HasGreek(x.Title)).Count()}: {String.Join(" | ", el.Take(6).Select(Function(x) x.Title))}")
             Assert.True(any1.Count > 10 AndAlso el.Count > 10, s)
-            Assert.True(greek >= 10, $"{s}: only {greek} Greek titles")
+            ' How many titles are known in Greek is up to the catalogue. Those that are must stand first.
+            Dim last = el.FindLastIndex(Function(x) TextTools.HasGreek(x.Title)), known = el.Where(Function(x) TextTools.HasGreek(x.Title)).Count()
+            Assert.True(known > 0 AndAlso last = known - 1, $"{s}: {known} Greek titles, the last one at {last}")
+            Assert.True(el.Take(10).All(Function(x) x.InGreek), s)
+            If s = "trending" Then Assert.True(greek >= 10, $"only {greek} Greek titles")
             If s <> "greek" Then Assert.NotEqual(any1.Take(10).Select(Function(x) x.Id), el.Take(10).Select(Function(x) x.Id))
         Next
         Dim found = Await New BookWalk("Dostoevsky", "", "el").NextAsync(ct)

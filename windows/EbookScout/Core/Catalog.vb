@@ -153,6 +153,11 @@ Public Class BookWalk
     Public Function Take(l As List(Of Book)) As List(Of Book)
         Dim size = If(_wished, Big, Catalog.PageSize), last = l.Count < size \ 2
         Dim fresh = l.Where(Function(b) _seen.Add(b.Id)).ToList()
+        If _wished AndAlso _language = "el" Then
+            For Each b In fresh
+                b.InGreek = True
+            Next
+        End If
         If _wished AndAlso _language = "el" Then fresh = fresh.OrderBy(Function(b) If(TextTools.HasGreek(b.Title), 0, 1)).ToList()
         _page += 1
         If last AndAlso _wished AndAlso Not _onlyWished Then

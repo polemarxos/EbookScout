@@ -14,6 +14,8 @@ Public Class Book
     Public Property Year As Integer
     Public Property Cover As Long
     Public Property Rating As Double
+    ''' <summary>The catalogue says that there is a Greek edition. Its title is not always known.</summary>
+    Public Property InGreek As Boolean
 
     Public ReadOnly Property Author As String
         Get

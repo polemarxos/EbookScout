@@ -116,7 +116,7 @@ Partial Public Class MainForm
 
         grid.Badge = Function(b)
                          Dim d = _down.Find(b)
-                         If d Is Nothing Then Return ""
+                         If d Is Nothing Then Return If(b.InGreek AndAlso _set.BookLanguage = "el" AndAlso Not TextTools.HasGreek(b.Title), L("Also in Greek", "Και στα ελληνικά"), "")
                          Return If(d.State = DownloadState.Done, L("Ready", "Έτοιμο"), If(d.State = DownloadState.Paused, L("Paused", "Σε παύση"), If(d.State = DownloadState.Choosing, L("Choose", "Διάλεξε"), L("On its way", "Κατεβαίνει"))))
                      End Function
         AddHandler grid.Picked, Sub(b) ShowBook(b)
