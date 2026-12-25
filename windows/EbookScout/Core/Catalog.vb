@@ -152,7 +152,8 @@ Public Class BookWalk
     ''' <summary>Notes what came and keeps what is new. Of the Greek ones those whose Greek title is known come first.</summary>
     Public Function Take(l As List(Of Book)) As List(Of Book)
         Dim size = If(_wished, Big, Catalog.PageSize), last = l.Count < size \ 2
-        Dim fresh = l.Where(Function(b) _seen.Add(b.Id)).ToList()
+        ' The same book is often in the catalogue twice, with another number.
+        Dim fresh = l.Where(Function(b) _seen.Add(b.Id) AndAlso (b.Author = "" OrElse _seen.Add(TextTools.Normalize(b.Title & "|" & b.Author)))).ToList()
         If _wished AndAlso _language = "el" Then
             For Each b In fresh
                 b.InGreek = True
