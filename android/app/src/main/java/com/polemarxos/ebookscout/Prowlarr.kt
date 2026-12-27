@@ -1,8 +1,14 @@
 package com.polemarxos.ebookscout
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -87,22 +93,62 @@ class Prowlarr(private val server: Server) {
 
     suspend fun count(what: String): Int = JSONArray(api("GET", "/api/v1/$what")).let { a -> (0 until a.length()).count { a.getJSONObject(it).optBoolean("enable", true) } }
 
-    /** Everything that the indexers have for this book, the best first. It stops at the first question that brings a sure answer. */
-    suspend fun search(b: Book, w: Wish, audio: Boolean = false): List<Release> {
+    /** What a search has so far: the results in order, the indexers that are still asked, and those that gave only an error. */
+    class Part(val list: List<Release>, val waiting: List<String>, val broken: List<String>)
+
+    private suspend fun indexers(): List<Pair<Int, String>> = JSONArray(api("GET", "/api/v1/indexer")).let { a ->
+        (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optBoolean("enable", true) }.map { it.optInt("id") to it.optString("name") }
+    }
+
+    /**
+     * Everything that the indexers have for this book, the best first. Every indexer is asked by itself, because Prowlarr answers a
+     * question to all of them only after the slowest one. Each goes through the questions at its own speed, until one of them all has
+     * brought a sure answer. What has come so far goes to part. An indexer that fails is left out; the search fails only when all do.
+     */
+    suspend fun search(b: Book, w: Wish, audio: Boolean = false, part: ((Part) -> Unit)? = null): List<Release> {
         val all = LinkedHashMap<String, Release>()
-        val greek = w.language == "el" || TextTools.hasGreek(b.title); val foreign = if (b.original.isEmpty()) "" else TextTools.normalize(BookMatcher.main(b.original))
-        for ((text, anyKind) in BookMatcher.queries(b, w.language == "el")) {
-            coroutineContext.ensureActive()
-            // 3030 is audiobooks, and 7000 is every kind of book. Many indexers put books somewhere else, so the last question is about all kinds.
-            for (r in parse(api("GET", "/api/v1/search?query=${URLEncoder.encode(if (audio && anyKind) "$text audiobook" else text, "UTF-8")}&type=search${if (anyKind) "" else if (audio) "&categories=3030" else "&categories=7000"}&limit=100&offset=0"))) {
-                if (!r.torrent || (if (audio) BookMatcher.isNotAudio(r.title, anyKind) else BookMatcher.isOther(r.title, r.size, anyKind))) continue
-                all["${r.indexerId}|${r.guid}"] = BookMatcher.readLanguage(b, r.copy(match = BookMatcher.score(b, r.title), audio = audio))
-            }
-            // Who wants it in Greek is not served by the first English one: the questions with the Greek title are all asked.
-            val enough = !greek || (foreign.isNotEmpty() && TextTools.normalize(text).startsWith(foreign)) || (foreign.isEmpty() && !TextTools.hasGreek(b.title) && !text.endsWith(" greek"))
-            if (all.values.any { it.match == 2 && it.seeders > 0 && (enough || it.language == "el") }) break
+        fun sorted() = all.values.sortedByDescending { BookMatcher.rank(it, w) }
+        val whom = indexers().ifEmpty { listOf(0 to "") } // 0 = one question to all
+        val waiting = whom.toMutableList(); val broken = ArrayList<String>(); var failed: Exception? = null
+        fun named(l: List<String>) = l.filter { it.isNotEmpty() }
+        fun tell() { part?.invoke(Part(sorted(), named(waiting.map { it.second }), named(broken))) } // only inside the lock
+        val turns = Semaphore(16); val lock = Any(); val greek = w.language == "el"; val questions = BookMatcher.queries(b, greek)
+        synchronized(lock) { tell() }
+        coroutineScope {
+            whom.map { who -> async {
+                var answered = false
+                for ((text, anyKind) in questions) {
+                    // 3030 is audiobooks, and 7000 is every kind of book. Many indexers put books somewhere else, so the last question is about all kinds.
+                    val path = "/api/v1/search?query=${URLEncoder.encode(if (audio && anyKind) "$text audiobook" else text, "UTF-8")}&type=search${if (anyKind) "" else if (audio) "&categories=3030" else "&categories=7000"}&limit=100&offset=0"
+                    var began = 0L; var problem: Exception? = null
+                    val got = try { turns.withPermit { began = System.nanoTime(); parse(api("GET", if (who.first == 0) path else "$path&indexerIds=${who.first}")) } }
+                        catch (e: CancellationException) { throw e } catch (e: Exception) { coroutineContext.ensureActive(); problem = e; null }
+                    DebugLog.write("search", "${who.second.ifEmpty { "all indexers" }}: ${got?.size?.let { "$it results" } ?: "no answer"} after ${(System.nanoTime() - began) / 1_000_000} ms")
+                    val done = synchronized(lock) {
+                        if (got == null) { if (!answered) { broken += who.second; if (failed == null) failed = problem }; true }
+                        else {
+                            answered = true
+                            var more = false
+                            for (r in got) {
+                                if (!r.torrent || (if (audio) BookMatcher.isNotAudio(r.title, anyKind) else BookMatcher.isOther(r.title, r.size, anyKind))) continue
+                                // The same release can come from two questions: the better match stays.
+                                val k = "${r.indexerId}|${r.guid}"; val m = BookMatcher.score(b, r.title)
+                                if ((all[k]?.match ?: -1) < m) { all[k] = BookMatcher.readLanguage(b, r.copy(match = m, audio = audio)); more = true }
+                            }
+                            val enough = BookMatcher.enough(b, greek, text)
+                            val sure = all.values.any { it.match == 2 && it.seeders > 0 && (enough || it.language == "el") }
+                            if (more && !sure) tell()
+                            sure
+                        }
+                    }
+                    if (done) break
+                }
+                synchronized(lock) { waiting.remove(who); tell() }
+            } }.awaitAll()
         }
-        return all.values.sortedByDescending { BookMatcher.rank(it, w) }
+        failed?.let { if (broken.size == whom.size) throw it }
+        DebugLog.write("search", "${all.size} results, ${all.values.count { it.match > 0 }} of them fit")
+        return sorted()
     }
 
     /** Follows Prowlarr's link by hand, because it often ends in a magnet: address. */

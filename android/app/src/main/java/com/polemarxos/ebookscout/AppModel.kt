@@ -52,7 +52,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private var typing: Job? = null
 
     fun changeShelf(s: String) { choices.shelf = s; shelf = s; find = ""; loadWall(true) }
-    fun changeLanguage(l: String) { choices.language = l; language = l; wishChanged(); loadWall(true) }
+    /** Another language asks other questions, so what was found before does not count. */
+    fun changeLanguage(l: String) { choices.language = l; language = l; findJob?.cancel(); part = null; results.clear(); broken.clear(); wishChanged(); loadWall(true) }
     fun changeFormat(f: String) { choices.format = f; format = f; wishChanged() }
     private fun wishChanged() {
         Downloads.wish = choices.wish
@@ -97,6 +98,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     val abouts = mutableStateMapOf<String, String>()
     val results = mutableStateMapOf<String, List<Release>>()
     var findError by mutableStateOf<Pair<String, String>?>(null); private set
+    /** What the search that runs has so far, and for which book. */
+    var part by mutableStateOf<Pair<String, Prowlarr.Part>?>(null)
+    /** The indexers that gave only an error in the last search of a book. */
+    val broken = mutableStateMapOf<String, List<String>>()
+    private var findTurn = 0
     private var findJob: Job? = null
     private val foundAt = HashMap<String, Long>()
 
@@ -113,23 +119,25 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     /** Many books, Greek ones above all, are not in the catalogue. Then the typed words are the book. */
     fun openTyped() { if (find.isNotBlank()) open(Book(title = find.trim())) }
-    fun close() { opened = null; findJob?.cancel() }
+    fun close() { opened = null; findTurn++; findJob?.cancel(); part = null }
 
     /** Asks the indexers for the open book. It waits a moment, so that going quickly through many asks only for the last one. */
     fun seek(b: Book, again: Boolean = false) {
         val s = server
-        findJob?.cancel(); findError = null
+        findJob?.cancel(); findError = null; part = null
+        val turn = ++findTurn // a search that was given up must not touch the page of the next book
         val key = resultKey(b); val sound = audio
         if (offline || s == null || (!again && key in results && System.currentTimeMillis() - (foundAt[key] ?: 0) < 1_800_000)) return
         if (again) results.remove(key)
         findJob = viewModelScope.launch {
             try {
                 delay(if (again) 0 else 300)
-                results[key] = Prowlarr(s).search(b, choices.wish, sound); foundAt[key] = System.currentTimeMillis()
+                val l = Prowlarr(s).search(b, choices.wish, sound) { p -> if (turn == findTurn) { part = key to p; broken[key] = p.broken } }
+                if (turn == findTurn) { results[key] = l; foundAt[key] = System.currentTimeMillis() }
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 DebugLog.error("search", "not done", e); findError = key to explain(e)
                 if (e is IOException && e !is NetException) connect()
-            }
+            } finally { if (turn == findTurn) part = null }
         }
     }
 

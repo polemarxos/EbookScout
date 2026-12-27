@@ -55,6 +55,8 @@
     <string name="l_el_maybe">Μάλλον ελληνικά</string>
     <string name="l_en_maybe">Μάλλον αγγλικά</string>
     <string name="no_greek">Δεν βρέθηκε ελληνική έκδοση στους indexers σου. Αυτές είναι μάλλον σε άλλη γλώσσα.</string>
+    <string name="waiting_for">Αναμονή για: %1$s</string>
+    <string name="not_working">Δεν λειτουργούν τώρα: %1$s</string>
     <string name="looking">Αναζήτηση στους indexers σου…</string>
     <string name="none">Κανένας indexer σου δεν έχει αυτό το βιβλίο.</string>
     <string name="pack">συλλογή</string>

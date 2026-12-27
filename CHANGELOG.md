@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+- **Results appear as soon as the first indexer answers**, on Windows and Android, for books and audiobooks. Before, the list stayed empty until the slowest one had answered. What you chose and where you scrolled to stay as more results come.
+- Two lines under the results say which indexers are still being waited for and which don't work now.
+- An indexer that fails no longer matters while others answer, and it isn't asked again in the same search.
+- When you want a book in Greek, the note that there is no Greek release comes only after all indexers have answered.
+- Another choice of language asks the indexers again. Before, the results of the earlier choice stayed.
+- The debug log says how long each indexer took and how many results it had.
+
 ## 1.1.1
 
 - Windows: after another choice in Network, the catalogue and the covers stopped loading until EbookScout was started again (error 407). They follow the new choice at once now.

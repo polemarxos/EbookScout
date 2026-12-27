@@ -55,6 +55,8 @@
     <string name="l_el_maybe">Probably Greek</string>
     <string name="l_en_maybe">Probably English</string>
     <string name="no_greek">No Greek release was found on your indexers. These are most likely in another language.</string>
+    <string name="waiting_for">Waiting for: %1$s</string>
+    <string name="not_working">Not working now: %1$s</string>
     <string name="looking">Searching your indexers…</string>
     <string name="none">None of your indexers has this book.</string>
     <string name="pack">collection</string>

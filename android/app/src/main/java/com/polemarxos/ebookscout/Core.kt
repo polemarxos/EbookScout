@@ -162,6 +162,17 @@ object BookMatcher {
         return q.map { spaces.replace(it.first, " ") to it.second }.filter { it.first.isNotEmpty() }.distinct()
     }
 
+    /**
+     * May a sure result end the search after this question, whatever its language? Who wants the book in Greek is not served by the
+     * first English one: the questions with the Greek title are all asked.
+     */
+    fun enough(b: Book, greek: Boolean, question: String): Boolean {
+        if (!greek && !TextTools.hasGreek(b.title)) return true
+        val foreign = if (b.original.isEmpty()) "" else TextTools.normalize(main(b.original))
+        if (foreign.isNotEmpty()) return TextTools.normalize(question).startsWith(foreign)
+        return !TextTools.hasGreek(b.title) && !question.endsWith(" greek")
+    }
+
     fun score(b: Book, name: String): Int {
         var best = 0
         for (t in listOf(b.title, b.original).filter { it.isNotBlank() }) {

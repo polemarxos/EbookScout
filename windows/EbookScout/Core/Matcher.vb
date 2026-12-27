@@ -147,6 +147,17 @@ Public Module BookMatcher
         Return q.Select(Function(x) (Regex.Replace(x.Text, "\s+", " "), x.AnyKind)).Where(Function(x) x.Item1 <> "").Distinct().ToList()
     End Function
 
+    ''' <summary>
+    ''' May a sure result end the search after this question, whatever its language? Who wants the book in Greek is not served by the
+    ''' first English one: the questions with the Greek title are all asked.
+    ''' </summary>
+    Public Function Enough(b As Book, greek As Boolean, question As String) As Boolean
+        If Not greek AndAlso Not TextTools.HasGreek(b.Title) Then Return True
+        Dim foreign = If(b.Original = "", "", TextTools.Normalize(Main(b.Original)))
+        If foreign <> "" Then Return TextTools.Normalize(question).StartsWith(foreign, StringComparison.Ordinal)
+        Return Not TextTools.HasGreek(b.Title) AndAlso Not question.EndsWith(" greek", StringComparison.Ordinal)
+    End Function
+
     ''' <summary>2 = surely this book, 1 = maybe, 0 = something else.</summary>
     Public Function Score(b As Book, name As String) As Integer
         Dim best = 0

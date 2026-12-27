@@ -157,11 +157,28 @@ fun ConnectCard(go: () -> Unit) = Card(go, Modifier.fillMaxWidth(), colors = Car
 @Composable
 fun languageOf(r: Release): String = stringResource(when (r.language) { "" -> R.string.l_none; "el" -> if (r.guessed) R.string.l_el_maybe else R.string.l_el; "en" -> if (r.guessed) R.string.l_en_maybe else R.string.l_en; else -> R.string.l_other })
 
+private fun few(names: List<String>) = names.take(3).joinToString() + if (names.size > 3) " +${names.size - 3}" else ""
+
+/** Which indexers are still asked, and which gave only an error. */
+@Composable
+private fun Waiting(waits: List<String>, bad: List<String>) = Surface(color = Panel) {
+    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (waits.isNotEmpty()) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(12.dp)) }
+        Column {
+            if (waits.isNotEmpty()) Text(stringResource(R.string.waiting_for, few(waits)), color = Dim, style = MaterialTheme.typography.bodySmall)
+            if (bad.isNotEmpty()) Text(stringResource(R.string.not_working, few(bad)), color = Tan, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookScreen(m: AppModel, b: Book, snack: SnackbarHostState, go: (Page) -> Unit, back: () -> Unit) {
     val ctx = LocalContext.current
-    val shown = m.results[m.resultKey(b)]?.filter { it.match > 0 }
+    val key = m.resultKey(b); val part = m.part?.takeIf { it.first == key }?.second
+    // While the search goes on: what has come so far.
+    val done = m.results[key]; val shown = (done ?: part?.list)?.filter { it.match > 0 }
+    val waits = if (done == null) part?.waiting.orEmpty() else emptyList(); val bad = m.broken[key].orEmpty()
     val greek = m.wantsGreek(b); val have = m.kept(b)
     var chosen by remember { mutableStateOf<Release?>(null) }
     var warned by remember { mutableStateOf<Release?>(null) }
@@ -171,7 +188,8 @@ fun BookScreen(m: AppModel, b: Book, snack: SnackbarHostState, go: (Page) -> Uni
         if (r != null) if (got[Manifest.permission.WRITE_EXTERNAL_STORAGE] == false) m.message = m.text(R.string.dl_allow) else m.download(b, r)
     }
     fun begin(r: Release) { asked = r; allow.launch(if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else if (Build.VERSION.SDK_INT == 29) arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE) else emptyArray()) }
-    Scaffold(snackbarHost = { SnackbarHost(snack) }, topBar = {
+    // At the bottom, so that nothing in the list moves when a line comes or goes.
+    Scaffold(snackbarHost = { SnackbarHost(snack) }, bottomBar = { if (m.server != null && (waits.isNotEmpty() || bad.isNotEmpty())) Waiting(waits, bad) }, topBar = {
         TopAppBar({ Text(b.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = { IconButton(back) { Icon(Icons.AutoMirrored.Default.ArrowBack, stringResource(R.string.back)) } },
             actions = { if (m.server != null) IconButton({ m.seek(b, true) }) { Icon(Icons.Default.Refresh, stringResource(R.string.again)) } })
     }) { pad ->
@@ -203,14 +221,14 @@ fun BookScreen(m: AppModel, b: Book, snack: SnackbarHostState, go: (Page) -> Uni
             else if (shown.isNullOrEmpty()) item("empty") {
                 Column(Modifier.fillMaxWidth().padding(16.dp, 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val error = m.findError?.takeIf { it.first == m.resultKey(b) }?.second
-                    if (error == null && shown == null) CircularProgressIndicator()
-                    Text(error ?: if (shown == null) stringResource(R.string.looking) else if (m.link == Link.WARN) m.linkText else stringResource(if (m.audio) R.string.none_audio else R.string.none), color = Dim, textAlign = TextAlign.Center)
-                    if (error != null || shown != null) TextButton({ m.seek(b, true) }) { Text(stringResource(R.string.again)) }
+                    if (error == null && done == null) CircularProgressIndicator()
+                    Text(error ?: if (done == null) stringResource(R.string.looking) else if (m.link == Link.WARN) m.linkText else stringResource(if (m.audio) R.string.none_audio else R.string.none), color = Dim, textAlign = TextAlign.Center)
+                    if (error != null || done != null) TextButton({ m.seek(b, true) }) { Text(stringResource(R.string.again)) }
                 }
             } else {
-                // Said before anything is downloaded.
-                if (greek && shown.none { it.language == "el" }) item("note") { Text(stringResource(R.string.no_greek), color = Tan, style = MaterialTheme.typography.bodyMedium) }
-                items(shown) { r ->
+                // Said before anything is downloaded, but only when all have answered: a Greek one may still come.
+                if (done != null && greek && shown.none { it.language == "el" }) item("note") { Text(stringResource(R.string.no_greek), color = Tan, style = MaterialTheme.typography.bodyMedium) }
+                items(shown, { "${it.indexerId}|${it.guid}|${it.title}" }) { r ->
                     Card({ chosen = r }, Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(Panel)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(r.title + if (r.pack) "  (" + stringResource(R.string.pack) + ")" else "", color = if (r.match < 2) Dim else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)

@@ -23,6 +23,16 @@ Public Class DownloadTarget
     Public Property Data As Byte() = Nothing
 End Class
 
+''' <summary>What a search has so far: the results in order, the indexers that are still asked, and those that gave only an error.</summary>
+Public Class SearchPart
+    Public ReadOnly Property List As List(Of Release)
+    Public ReadOnly Property Waiting As List(Of String)
+    Public ReadOnly Property Broken As List(Of String)
+    Public Sub New(list As List(Of Release), waiting As IEnumerable(Of String), broken As IEnumerable(Of String))
+        Me.List = list : Me.Waiting = waiting.Where(Function(n) n <> "").ToList() : Me.Broken = broken.Where(Function(n) n <> "").ToList()
+    End Sub
+End Class
+
 Public Class ProwlarrClient
     Implements IDisposable
 
@@ -78,25 +88,69 @@ Public Class ProwlarrClient
         Return a.Where(Function(x) x("enable") Is Nothing OrElse x("enable").GetValue(Of Boolean)()).Count()
     End Function
 
-    ''' <summary>Everything that Prowlarr's indexers have for this book, the best first. It stops at the first question that brings a sure answer.</summary>
-    Public Async Function SearchAsync(b As Book, wish As BookWish, ct As CancellationToken, Optional audio As Boolean = False) As Task(Of List(Of Release))
-        Dim all As New Dictionary(Of String, Release)
-        Dim greek = wish.Language = "el" OrElse TextTools.HasGreek(b.Title), foreign = If(b.Original = "", "", TextTools.Normalize(BookMatcher.Main(b.Original)))
-        For Each q In BookMatcher.Queries(b, wish.Language = "el")
-            ' 3030 is audiobooks, and 7000 is every kind of book. Many indexers put books somewhere else, so the last question is about all kinds.
-            Dim path = $"/api/v1/search?query={Uri.EscapeDataString(q.Text & If(audio AndAlso q.AnyKind, " audiobook", ""))}&type=search{If(q.AnyKind, "", "&categories=" & If(audio, 3030, 7000))}&limit=100&offset=0"
-            For Each r In ParseReleases(Await SendAsync(HttpMethod.Get, path, Nothing, ct).ConfigureAwait(False))
-                If r.Protocol <> "torrent" OrElse If(audio, BookMatcher.IsNotAudio(r.Title, q.AnyKind), BookMatcher.IsOther(r.Title, r.Size, q.AnyKind)) Then Continue For
-                r.Audio = audio
-                r.Match = BookMatcher.Score(b, r.Title)
-                BookMatcher.ReadLanguage(b, r)
-                all(r.IndexerId & "|" & r.Guid) = r
-            Next
-            ' Who wants it in Greek is not served by the first English one: the questions with the Greek title are all asked.
-            Dim enough = Not greek OrElse (foreign <> "" AndAlso TextTools.Normalize(q.Text).StartsWith(foreign, StringComparison.Ordinal)) OrElse (foreign = "" AndAlso Not TextTools.HasGreek(b.Title) AndAlso Not q.Text.EndsWith(" greek", StringComparison.Ordinal))
-            If all.Values.Any(Function(r) r.Match = 2 AndAlso r.Seeders > 0 AndAlso (enough OrElse r.Language = "el")) Then Exit For
-        Next
-        Return all.Values.OrderByDescending(Function(r) BookMatcher.Rank(r, wish)).ToList()
+    ''' <summary>
+    ''' Everything that the indexers have for this book, the best first. Every indexer is asked by itself, because Prowlarr answers a
+    ''' question to all of them only after the slowest one. Each goes through the questions at its own speed, until one of them all has
+    ''' brought a sure answer. What has come so far goes to part. An indexer that fails is left out; the search fails only when all do.
+    ''' </summary>
+    Public Async Function SearchAsync(b As Book, wish As BookWish, ct As CancellationToken, Optional audio As Boolean = False, Optional part As IProgress(Of SearchPart) = Nothing) As Task(Of List(Of Release))
+        Dim all As New Dictionary(Of String, Release), lock As New Object, broken As New List(Of String), failed As Exception = Nothing
+        Dim sorted = Function() all.Values.OrderByDescending(Function(r) BookMatcher.Rank(r, wish)).ToList()
+        Dim whom = JsonNode.Parse(Await SendAsync(HttpMethod.Get, "/api/v1/indexer", Nothing, ct).ConfigureAwait(False)).AsArray().
+            Where(Function(x) x("enable") Is Nothing OrElse x("enable").GetValue(Of Boolean)()).Select(Function(x) (Id:=x("id").GetValue(Of Integer)(), Name:=If(x("name")?.ToString(), ""))).ToList()
+        If whom.Count = 0 Then whom.Add((0, "")) ' one question to all
+        Dim waiting = whom.ToList(), questions = BookMatcher.Queries(b, wish.Language = "el")
+        Dim tell = Sub() part?.Report(New SearchPart(sorted(), waiting.Select(Function(w) w.Name), broken)) ' only inside the lock
+        SyncLock lock
+            tell()
+        End SyncLock
+        Using turns As New SemaphoreSlim(16)
+            Dim ask = Async Function(w As (Id As Integer, Name As String)) As Task
+                          Dim answered = False
+                          For Each q In questions
+                              ' 3030 is audiobooks, and 7000 is every kind of book. Many indexers put books somewhere else, so the last question is about all kinds.
+                              Dim path = $"/api/v1/search?query={Uri.EscapeDataString(q.Text & If(audio AndAlso q.AnyKind, " audiobook", ""))}&type=search{If(q.AnyKind, "", "&categories=" & If(audio, 3030, 7000))}&limit=100&offset=0"
+                              Await turns.WaitAsync(ct).ConfigureAwait(False)
+                              Dim clock = Diagnostics.Stopwatch.StartNew(), got As List(Of Release) = Nothing, problem As Exception = Nothing
+                              Try
+                                  got = ParseReleases(Await SendAsync(HttpMethod.Get, path & If(w.Id = 0, "", "&indexerIds=" & w.Id), Nothing, ct).ConfigureAwait(False))
+                              Catch ex As Exception
+                                  ct.ThrowIfCancellationRequested()
+                                  problem = ex
+                              Finally
+                                  turns.Release()
+                              End Try
+                              DebugLog.Write("search", $"{If(w.Name = "", "all indexers", w.Name)}: {If(got Is Nothing, "no answer", got.Count & " results")} after {clock.ElapsedMilliseconds} ms")
+                              SyncLock lock
+                                  If got Is Nothing Then
+                                      If Not answered Then broken.Add(w.Name) : failed = If(failed, problem)
+                                      Exit For
+                                  End If
+                                  answered = True
+                                  Dim more = False
+                                  For Each r In got
+                                      If r.Protocol <> "torrent" OrElse If(audio, BookMatcher.IsNotAudio(r.Title, q.AnyKind), BookMatcher.IsOther(r.Title, r.Size, q.AnyKind)) Then Continue For
+                                      r.Audio = audio
+                                      r.Match = BookMatcher.Score(b, r.Title)
+                                      BookMatcher.ReadLanguage(b, r)
+                                      ' The same release can come from two questions: the better match stays.
+                                      Dim k = r.IndexerId & "|" & r.Guid, old As Release = Nothing
+                                      If Not all.TryGetValue(k, old) OrElse old.Match < r.Match Then all(k) = r : more = True
+                                  Next
+                                  Dim enough = BookMatcher.Enough(b, wish.Language = "el", q.Text)
+                                  If all.Values.Any(Function(r) r.Match = 2 AndAlso r.Seeders > 0 AndAlso (enough OrElse r.Language = "el")) Then Exit For
+                                  If more Then tell()
+                              End SyncLock
+                          Next
+                          SyncLock lock
+                              waiting.Remove(w) : tell()
+                          End SyncLock
+                      End Function
+            Await Task.WhenAll(whom.Select(ask).ToList()).ConfigureAwait(False)
+        End Using
+        If broken.Count = whom.Count AndAlso failed IsNot Nothing Then Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failed).Throw()
+        DebugLog.Write("search", $"{all.Count} results, {all.Values.Where(Function(r) r.Match > 0).Count()} of them fit")
+        Return sorted()
     End Function
 
     Public Shared Function ParseReleases(json As String) As List(Of Release)

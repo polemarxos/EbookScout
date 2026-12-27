@@ -20,6 +20,12 @@ Partial Public Class MainForm
     Private ReadOnly body, pBook, pBooks As TableLayoutPanel
     Private ReadOnly _abouts As New Dictionary(Of String, String)
     Private ReadOnly _found As New Dictionary(Of String, List(Of Release))
+    ''' <summary>What the search that runs has so far, only for the open book.</summary>
+    Private _part As SearchPart
+    ''' <summary>The indexers that gave only an error in the last search of a book.</summary>
+    Private ReadOnly _broken As New Dictionary(Of String, List(Of String))
+    Private ReadOnly lWait As Label = Ui.Lbl("", Ui.Dim2), lBroken As Label = Ui.Lbl("", Ui.Tan)
+    Private _picked, _filling As Boolean
     Private ReadOnly typing As New System.Windows.Forms.Timer With {.Interval = 600}
     Private WithEvents DownTimer As New System.Windows.Forms.Timer With {.Interval = 1000}
     Private _book As Book
@@ -92,8 +98,8 @@ Partial Public Class MainForm
 
         ' the page of a book
         Ui.Col(gRes, L("Release", "Έκδοση"), 100) : Ui.Col(gRes, L("Format", "Μορφή"), 0) : Ui.Col(gRes, L("Language", "Γλώσσα"), 0) : Ui.Col(gRes, L("Size", "Μέγεθος"), 0, True) : Ui.Col(gRes, "Seeds", 0, True) : Ui.Col(gRes, "Indexer", 0)
-        pBook = New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 4, .Padding = New Padding(8, 14, 16, 0), .Margin = New Padding(0), .Visible = False}
-        For Each r In {SizeType.AutoSize, SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize}
+        pBook = New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 1, .RowCount = 7, .Padding = New Padding(8, 14, 16, 0), .Margin = New Padding(0), .Visible = False}
+        For Each r In {SizeType.AutoSize, SizeType.AutoSize, SizeType.AutoSize, SizeType.Percent, SizeType.AutoSize, SizeType.AutoSize, SizeType.AutoSize}
             pBook.RowStyles.Add(New RowStyle(r, 100))
         Next
         pBook.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100))
@@ -102,9 +108,15 @@ Partial Public Class MainForm
         Dim host2 As New Panel With {.Dock = DockStyle.Fill, .Margin = New Padding(0, 0, 0, 10), .BackColor = Ui.Panel}
         lEmpty.AutoSize = False : lEmpty.Dock = DockStyle.Fill : lEmpty.TextAlign = ContentAlignment.MiddleCenter : lEmpty.BackColor = Ui.Panel : lEmpty.Padding = New Padding(30)
         host2.Controls.Add(lEmpty) : host2.Controls.Add(gRes)
-        pBook.Controls.Add(head, 0, 0) : pBook.Controls.Add(Ui.Stack(Ui.Flow(bRead, bHear), lNote), 0, 1) : pBook.Controls.Add(host2, 0, 2) : pBook.Controls.Add(Ui.Flow(bGet, bWeb), 0, 3)
+        pBook.Controls.Add(head, 0, 0) : pBook.Controls.Add(Ui.Flow(bRead, bHear), 0, 1) : pBook.Controls.Add(lNote, 0, 2) : pBook.Controls.Add(host2, 0, 3)
+        pBook.Controls.Add(lWait, 0, 4) : pBook.Controls.Add(lBroken, 0, 5) : pBook.Controls.Add(Ui.Flow(bGet, bWeb), 0, 6)
         lNote.Text = L("No Greek release was found on your indexers. These are most likely in another language.", "Δεν βρέθηκε ελληνική έκδοση στους indexers σου. Αυτές είναι μάλλον σε άλλη γλώσσα.")
-        lNote.Visible = False : AddHandler pBook.Resize, Sub() lNote.MaximumSize = New Size(Math.Max(100, pBook.Width - Look.Px(Me, 30)), 0)
+        lNote.Visible = False : lWait.Visible = False : lBroken.Visible = False
+        AddHandler pBook.Resize, Sub()
+                                     For Each x In {lNote, lWait, lBroken}
+                                         x.MaximumSize = New Size(Math.Max(100, pBook.Width - Look.Px(Me, 30)), 0)
+                                     Next
+                                 End Sub
 
         body = New TableLayoutPanel With {.Dock = DockStyle.Fill, .ColumnCount = 2, .RowCount = 1, .Margin = New Padding(0)}
         body.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 100)) : body.ColumnStyles.Add(New ColumnStyle(SizeType.Percent, 0))
@@ -149,13 +161,18 @@ Partial Public Class MainForm
         AddHandler cLang.SelectedIndexChanged, Async Sub()
                                                    _set.BookLanguage = {"", "el", "en"}(cLang.SelectedIndex)
                                                    WishChanged()
+                                                   _found.Clear() ' another language asks other questions
                                                    Await LoadWallAsync(True)
                                                End Sub
         ' In a narrow window the name of the release needs the room.
         AddHandler gRes.Resize, Sub()
                                     gRes.Columns(3).Visible = gRes.Width > Look.Px(Me, 440) : gRes.Columns(5).Visible = gRes.Width > Look.Px(Me, 520)
                                 End Sub
-        AddHandler gRes.SelectionChanged, Sub() Buttons()
+        AddHandler gRes.SelectionChanged, Sub()
+                                              If _filling Then Return
+                                              _picked = True : Buttons()
+                                          End Sub
+        AddHandler gRes.CellMouseDown, Sub(o, e) If e.RowIndex >= 0 Then _picked = True
         AddHandler gRes.CellDoubleClick, Sub(o, e) If e.RowIndex >= 0 Then GetClick(o, e)
         AddHandler KeyDown, Sub(o, e)
                                 If e.KeyCode = Keys.Escape AndAlso _book IsNot Nothing AndAlso Not pMine.Visible Then CloseBook()
@@ -291,7 +308,7 @@ Partial Public Class MainForm
 
     ''' <summary>Asks the indexers for the open book. It waits a moment, so that going quickly through many covers asks only for the last one.</summary>
     Private Async Sub FindReleases()
-        _find?.Cancel() : _findError = ""
+        _find?.Cancel() : _find = Nothing : _findError = "" : _part = Nothing : _picked = False
         Dim b = _book, c = _client
         FillReleases()
         If _demo OrElse b Is Nothing OrElse c Is Nothing OrElse _found.ContainsKey(FoundKey(b)) Then Return
@@ -299,24 +316,62 @@ Partial Public Class MainForm
         _find = cts
         Try
             Await Task.Delay(400, cts.Token)
-            Dim l1 = Await c.SearchAsync(b, _set.Wish(), cts.Token, audio)
+            Dim l1 = Await c.SearchAsync(b, _set.Wish(), cts.Token, audio, New Progress(Of SearchPart)(Sub(p) If _find Is cts AndAlso _book Is b AndAlso Not _closing Then ShowPart(key, p)))
             If cts.IsCancellationRequested OrElse _closing Then Return
             _found(key) = l1
         Catch ex As Exception When cts.IsCancellationRequested
         Catch ex As Exception
             If Not _closing Then _findError = Ui.Explain(ex) : DebugLog.Write("search", ex.Message)
         Finally
-            If _find Is cts Then _find = Nothing
-            If _book Is b AndAlso Not _closing Then FillReleases()
+            ' A search that was given up must not touch the page of the next book.
+            If _find Is cts Then
+                _find = Nothing : _part = Nothing
+                If _book Is b AndAlso Not _closing Then FillReleases()
+            End If
             cts.Dispose()
         End Try
     End Sub
 
+    ''' <summary>What has come so far, while slower indexers are still being asked.</summary>
+    Private Sub ShowPart(key As String, p As SearchPart)
+        Dim more = _part Is Nothing OrElse p.List.Count <> _part.List.Count OrElse Not p.List.SequenceEqual(_part.List)
+        _part = p : _broken(key) = p.Broken
+        If more Then FillReleases() Else Waiting()
+    End Sub
+
+    ''' <summary>Below the list, so that nothing in it moves when a line comes or goes.</summary>
+    Private Sub Waiting()
+        Dim bad As List(Of String) = Nothing
+        If _book IsNot Nothing Then _broken.TryGetValue(FoundKey(_book), bad)
+        Dim few = Function(names As List(Of String)) String.Join(", ", names.Take(3)) & If(names.Count > 3, " +" & names.Count - 3, "")
+        lWait.Text = If(_part Is Nothing OrElse _part.Waiting.Count = 0, "", L("Waiting for: ", "Αναμονή για: ") & few(_part.Waiting))
+        lBroken.Text = If(bad Is Nothing OrElse bad.Count = 0, "", L("Not working now: ", "Δεν λειτουργούν τώρα: ") & few(bad))
+        lWait.Visible = lWait.Text <> "" : lBroken.Visible = lBroken.Text <> ""
+    End Sub
+
+    ''' <summary>Fills the list again. What the person has chosen stays chosen, and the list stays where it was scrolled to.</summary>
     Private Sub FillReleases()
+        Dim mine = If(_picked, Chosen, Nothing), top As Release = Nothing, at = gRes.FirstDisplayedScrollingRowIndex
+        If at > 0 Then top = TryCast(gRes.Rows(at).Tag, Release)
+        _filling = True
+        Try
+            FillRows()
+            Dim rowOf = Function(r As Release) If(r Is Nothing, Nothing, gRes.Rows.Cast(Of DataGridViewRow)().FirstOrDefault(Function(x) DirectCast(x.Tag, Release).Guid = r.Guid AndAlso DirectCast(x.Tag, Release).IndexerId = r.IndexerId AndAlso DirectCast(x.Tag, Release).Title = r.Title))
+            Dim same = rowOf(mine), first1 = rowOf(top)
+            If same IsNot Nothing Then gRes.CurrentCell = same.Cells(0)
+            If first1 IsNot Nothing AndAlso gRes.Visible Then gRes.FirstDisplayedScrollingRowIndex = first1.Index
+        Finally
+            _filling = False
+        End Try
+        Buttons() : Waiting()
+    End Sub
+
+    Private Sub FillRows()
         gRes.Rows.Clear()
         If _book Is Nothing Then Return
         Dim all As List(Of Release) = Nothing, have = _found.TryGetValue(FoundKey(_book), all)
-        If have Then
+        If Not have Then all = _part?.List
+        If all IsNot Nothing Then
             For Each r In all.Where(Function(x) x.Match > 0)
                 Dim row = gRes.Rows(gRes.Rows.Add(r.Title & If(r.IsPack, L("  (collection)", "  (συλλογή)"), ""), If(r.Format = "", "–", r.Format), LanguageOf(r), TextTools.FormatSize(r.Size), r.Seeders.ToString(), r.Indexer))
                 row.Tag = r
@@ -325,7 +380,7 @@ Partial Public Class MainForm
                 row.Cells(4).Style.ForeColor = If(r.Seeders >= 3, Ui.Good, If(r.Seeders = 0, Ui.Bad, Ui.Tan))
             Next
         End If
-        ' Said before anything is downloaded.
+        ' Said before anything is downloaded, but only when all have answered: a Greek one may still come.
         Dim shown = If(have, all.Where(Function(x) x.Match > 0).ToList(), New List(Of Release))
         lNote.Visible = shown.Count > 0 AndAlso WantsGreek(_book) AndAlso Not shown.Any(Function(x) x.Language = "el")
         gRes.Visible = gRes.Rows.Count > 0 : lEmpty.Visible = gRes.Rows.Count = 0
@@ -333,7 +388,6 @@ Partial Public Class MainForm
             If(_findError <> "", _findError & vbCrLf & vbCrLf & L("Press F5 to try again.", "Πάτησε F5 για νέα προσπάθεια."),
             If(_client Is Nothing, L("Waiting for Prowlarr. The search starts by itself.", "Αναμονή για το Prowlarr. Η αναζήτηση ξεκινά μόνη της."),
             If(_noIndexers, L("Add indexers first, so that there is somewhere to search. Press Add indexers on the left.", "Πρόσθεσε πρώτα indexers, για να υπάρχει πού να ψάξει. Πάτησε «Προσθήκη indexers» αριστερά."), L("Searching your indexers…", "Αναζήτηση στους indexers σου…")))))
-        Buttons()
     End Sub
 
     Private Shared Function LanguageOf(r As Release) As String
@@ -494,6 +548,19 @@ Partial Public Class MainForm
 
     Friend Sub DemoBook(i As Integer)
         grid.Choose(i)
+    End Sub
+
+    ''' <summary>A search that still runs. Also checks that a chosen release stays chosen when more of them come.</summary>
+    Friend Sub DemoPart(i As Integer, waiting As String(), broken As String())
+        grid.Choose(i)
+        Dim key = FoundKey(_book), all = _found(key), few = all.Where(Function(r) r.Match > 0).Skip(1).Take(2).ToList()
+        _found.Remove(key)
+        ShowPart(key, New SearchPart(few, waiting, broken))
+        If lNote.Visible Then Throw New InvalidOperationException("The note about the language came too early.")
+        gRes.CurrentCell = gRes.Rows(1).Cells(0)
+        Dim mine = Chosen
+        ShowPart(key, New SearchPart(all.Where(Function(r) r.Match > 0).Take(4).ToList(), waiting, broken))
+        If Chosen IsNot mine Then Throw New InvalidOperationException("The chosen release changed.")
     End Sub
 
     Friend Sub DemoMine(i As Integer)

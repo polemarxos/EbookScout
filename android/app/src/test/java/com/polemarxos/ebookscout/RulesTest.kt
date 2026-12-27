@@ -109,6 +109,7 @@ class RulesTest {
                 val u = URLDecoder.decode(first.split(' ')[1], "UTF-8")
                 if ("query=" in u) seen += u.substringAfter("query=").substringBefore("&limit")
                 val (head, b) = when {
+                    u == "/api/v1/indexer" -> "200 OK" to "[]"
                     u.startsWith("/dl") -> "302 Found\r\nLocation: magnet:?xt=urn:btih:0000" to ""
                     "drakoylas" in u || "Δράκουλας" in u -> "200 OK" to """[{"guid":"2","indexerId":1,"indexer":"A","title":"Stoker - Drakoulas epub","size":1,"seeders":3,"protocol":"torrent","downloadUrl":"http://127.0.0.1:${s.localPort}/dl"}]"""
                     else -> "200 OK" to """[{"guid":"1","indexerId":1,"title":"Bram Stoker - Dracula EPUB","size":1,"seeders":90,"protocol":"torrent"},{"guid":"3","indexerId":1,"title":"Dracula 1080p x264","size":1,"seeders":90,"protocol":"torrent"}]"""

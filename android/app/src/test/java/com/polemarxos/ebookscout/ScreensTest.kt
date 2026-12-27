@@ -75,6 +75,14 @@ class ScreensTest {
         rule.onNodeWithText(if (el) "Δράκουλας" else "Dracula", useUnmergedTree = false).let { }
         rule.activity.runOnUiThread { m.open(m.wall[0]) }; shot("book")
         rule.onNodeWithText("Bram Stoker - Dracula (1897) [EPUB]", substring = true).performScrollTo(); shot("book2")
+        // a search that still runs: some results, no word yet about the language
+        rule.activity.runOnUiThread {
+            val key = m.wall[0].key; val l = m.results.remove(key)!!.filter { it.match > 0 }
+            m.part = key to Prowlarr.Part(l.filter { it.language != "el" }.take(2), listOf("Indexer D", "Indexer E"), listOf("Indexer F")); m.broken[key] = listOf("Indexer F"); m.results[key + "x"] = l
+        }
+        shot("search"); rule.onNodeWithText(rule.activity.getString(R.string.no_greek)).assertDoesNotExist()
+        rule.onNodeWithText(rule.activity.getString(R.string.waiting_for, "Indexer D, Indexer E")).assertIsDisplayed(); rule.onNodeWithText(rule.activity.getString(R.string.not_working, "Indexer F")).assertIsDisplayed()
+        rule.activity.runOnUiThread { m.part = null; m.broken.clear(); m.results[m.wall[0].key] = m.results.remove(m.wall[0].key + "x")!! }
         rule.activity.runOnUiThread { m.close(); m.server = null; m.link = Link.NONE }; shot("first")
         rule.activity.runOnUiThread { m.offer = Computer("HOME-PC", "192.168.1.10", 9896, 9997, false) }; dialog(R.string.fi_offer, "offer")
         rule.activity.runOnUiThread { m.offer = null; m.digits = "407215" }; dialog(R.string.fi_digits, "digits"); rule.activity.runOnUiThread { m.digits = null }
