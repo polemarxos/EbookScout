@@ -33,6 +33,8 @@ Public Class Settings
     Public Property PhonePort As Integer
     Public Property PhoneKey As String = ""
     Public Property NoticeSeen As Boolean
+    ''' <summary>The person agreed to the text about lawful use.</summary>
+    Public Property Agreed As Boolean
     Public Property AutoUpdate As Boolean = True
     Public Property DebugLog As Boolean = True
 

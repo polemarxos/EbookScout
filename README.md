@@ -8,6 +8,10 @@
 
 **[Λήψη](https://github.com/polemarxos/EbookScout/releases/latest)** · Windows: `EbookScout-Setup` ή `EbookScout-win-x64.zip` (φορητό) · Android: [`EbookScout.apk`](https://github.com/polemarxos/EbookScout/releases/latest/download/EbookScout.apk)
 
+> **Νόμιμη χρήση**
+>
+> Το EbookScout είναι μόνο πρόγραμμα. Δεν περιέχει, δεν φιλοξενεί και δεν διανέμει βιβλία, audiobooks, συνδέσμους ή indexers. Προορίζεται μόνο για νόμιμη χρήση, δηλαδή για έργα ελεύθερα από δικαιώματα, με ανοιχτή άδεια ή που έχεις δικαίωμα να κατεβάσεις. Ο χρήστης έχει την ευθύνη για το τι αναζητά, τι κατεβάζει και ποιους indexers προσθέτει, και για την τήρηση των νόμων της χώρας του. Το πρόγραμμα δίνεται όπως είναι, χωρίς καμία εγγύηση.
+
 ![Βιβλία](docs/windows-books-el.png)
 
 ![Σελίδα βιβλίου](docs/windows-book-el.png)
@@ -37,13 +41,15 @@
 
 Οι δύο συσκευές πρέπει να είναι στο ίδιο δίκτυο του σπιτιού, και το EbookScout ανοιχτό στον υπολογιστή όσο ψάχνεις. Τα βιβλία που κατέβηκαν ανοίγουν παντού.
 
-Το EbookScout δεν περιέχει βιβλία ούτε indexers. Κατέβαζε μόνο ό,τι έχεις δικαίωμα.
-
 ## English
 
 You find a book, and EbookScout looks for it on the indexers of your own [Prowlarr](https://prowlarr.com) and downloads it. For **Windows** and **Android**.
 
 **[Download](https://github.com/polemarxos/EbookScout/releases/latest)** · Windows: `EbookScout-Setup` or `EbookScout-win-x64.zip` (portable) · Android: [`EbookScout.apk`](https://github.com/polemarxos/EbookScout/releases/latest/download/EbookScout.apk)
+
+> **Lawful use**
+>
+> EbookScout is only a program. It does not contain, host or distribute books, audiobooks, links or indexers. It is meant for lawful use only: for works in the public domain, works with an open licence, or works that you have the right to download. The user is responsible for what they search for, what they download and which indexers they add, and for following the laws of their country. The program is provided as it is, without any warranty.
 
 ![Page of a book](docs/windows-book-en.png)
 
@@ -59,8 +65,6 @@ You find a book, and EbookScout looks for it on the indexers of your own [Prowla
 - **Network:** everything only through one network interface, or only through WireGuard. When that is down, nothing is sent.
 
 On the phone: install the app and open it while EbookScout is open on the computer, on the same home network. It finds the computer by itself, both show the same number, and you press Allow on the computer. Connect phone on the computer has a QR code for the installation, and another one and four digits for when it is not found. EbookScout has to be open on the computer while you search.
-
-EbookScout contains no books and no indexers. Download only what you have the right to.
 
 ## Build
 

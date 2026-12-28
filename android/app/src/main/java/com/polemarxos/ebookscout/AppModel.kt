@@ -403,7 +403,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** When the app comes back: what did not load is tried again. */
     fun wake() {
         awake = true
-        if (offline) return
+        if (offline || !agreed) return
         if (!swept) viewModelScope.launch { NetEngine.sweep() }
         swept = true
         lookForUpdate(false); UpdateWorker.plan(ctx, choices.autoUpdate)
@@ -413,6 +413,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         Downloads.start()
     }
     fun sleep() { awake = false }
+
+    /** Nothing starts before this. */
+    var agreed by mutableStateOf(choices.agreed); private set
+    fun agree() { choices.agreed = true; agreed = true; wake() }
 
     fun about() = listOf("server ${server?.url ?: "none"} · $linkText", "computer ${peer?.address ?: "none"} · found " + computers.joinToString { "${it.name} ${it.address}" }, "WireGuard $wgOn up $netUp · VPN on the phone ${Lan.vpn()} · home network ${Lan.home()}",
         "downloads " + Downloads.items.joinToString { "${it.state} ${it.percent}% ${it.code} ${it.detail}" }).joinToString("\n")

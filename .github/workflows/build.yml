@@ -67,7 +67,7 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           $p = Start-Process out/EbookScout/EbookScout.exe -ArgumentList '--screenshots','shots' -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'The app did not finish' }
-          if ($p.ExitCode -ne 0 -or (Get-ChildItem shots/*.png).Count -ne 20) { throw "Screenshots failed ($($p.ExitCode))" }
+          if ($p.ExitCode -ne 0 -or (Get-ChildItem shots/*.png).Count -ne 22) { throw "Screenshots failed ($($p.ExitCode))" }
           Compress-Archive out/EbookScout EbookScout-win-x64.zip
       - name: Setup
         shell: pwsh
@@ -82,6 +82,24 @@ jobs:
           function Check($ok, $what) { "$(if ($ok) { 'ok ' } else { 'BAD' }) $what"; if (-not $ok) { Get-Content "$app\data\logs\ebookscout.log" -ErrorAction SilentlyContinue | Select-Object -Last 40; throw $what } }
           function Entry { Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{B2C7F4D1-6A3E-4F58-9D0B-7E41A9C6E530}_is1' -ErrorAction SilentlyContinue }
           function Ours { Get-Process EbookScout, ebookscout-net, Prowlarr* -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($app) } }
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+          Add-Type -Namespace Native -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);'
+          # waits for a button of the app, takes a picture and clicks it
+          function Press($name, $shot) {
+            $A = [Windows.Automation.AutomationElement]; $say = [Windows.Automation.PropertyCondition]::new($A::NameProperty, $name)
+            foreach ($i in 1..60) {
+              foreach ($w in $A::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) {
+                if ($w.Current.Name -notlike 'EbookScout*') { continue }
+                $b = $w.FindFirst('Descendants', $say); if (-not $b) { continue }
+                Start-Sleep -Milliseconds 500; $at = $b.Current.BoundingRectangle
+                $r = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = [Drawing.Bitmap]::new($r.Width, $r.Height); [Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $bmp.Size); $bmp.Save("$pwd\shots\$shot.png")
+                [Native.Mouse]::SetCursorPos([int]($at.X + $at.Width / 2), [int]($at.Y + $at.Height / 2)) | Out-Null; Start-Sleep -Milliseconds 300
+                [Native.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Native.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); return $true
+              }
+              Start-Sleep 1
+            }
+            $false
+          }
           $app = "$env:LOCALAPPDATA\Programs\EbookScout"
           Run-Setup $setup '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER'
           Check (Test-Path "$app\EbookScout.exe") 'installed for this user'
@@ -89,8 +107,12 @@ jobs:
           # it runs from there, sets its Prowlarr up, and is found by a phone that nobody told about it
           New-Item -ItemType Directory "$app\data" -Force | Out-Null
           '{"Language":"en","AutoUpdate":false,"FirewallAsked":true,"Shelf":"classics"}' > "$app\data\ebookscout.json"
+          $p = Start-Process "$app\EbookScout.exe" -PassThru
+          Check (Press 'Exit' 'legal-exit') 'it first shows the text about lawful use'
+          Check ($p.WaitForExit(20000) -and -not (Test-Path "$app\tools\Prowlarr") -and -not (Select-String -Quiet '"Agreed": true' "$app\data\ebookscout.json")) 'who does not agree leaves, and nothing was set up'
           Start-Process "$app\EbookScout.exe"
           $log = "$app\data\logs\ebookscout.log"
+          Check (Press 'I agree' 'legal-agree') 'it asks again the next time'
           foreach ($i in 1..120) { Start-Sleep 2; if ((Test-Path $log) -and (Select-String -Quiet 'answers phones on port' $log)) { break } }
           Check (Select-String -Quiet 'answers phones on port' $log) 'starts, with its Prowlarr, and answers phones'
           $c = ([xml](Get-Content "$app\tools\Prowlarr-data\config.xml")).Config
@@ -105,24 +127,7 @@ jobs:
           Check (-not (& $open)) 'Prowlarr is closed to the home before a phone was allowed'
           $env:EBOOKSCOUT_ASK = 9997; $env:EBOOKSCOUT_HOME = $ip
           $t = Start-Process dotnet -ArgumentList 'test','windows/tests/EbookScout.Tests','-c','Release','--no-build','--filter','FullyQualifiedName~TheRunningAppAllowsAPhone' -PassThru -NoNewWindow
-          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-          $A = [Windows.Automation.AutomationElement]
-          $say = [Windows.Automation.PropertyCondition]::new($A::NameProperty, 'Allow')
-          $pressed = $false
-          foreach ($i in 1..60) {
-            $b = $null
-            foreach ($w in $A::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) { if ($w.Current.Name -eq 'EbookScout' -or $w.Current.Name -like 'EbookScout*') { $b = $w.FindFirst('Descendants', $say); if ($b) { break } } }
-            if ($b) {
-              Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-              $r = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = [Drawing.Bitmap]::new($r.Width, $r.Height); [Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $bmp.Size); $bmp.Save("$pwd\shots\allow.png")
-              Add-Type -Namespace Native -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);'
-              $at = $b.Current.BoundingRectangle
-              [Native.Mouse]::SetCursorPos([int]($at.X + $at.Width / 2), [int]($at.Y + $at.Height / 2)) | Out-Null; Start-Sleep -Milliseconds 300
-              [Native.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Native.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); $pressed = $true; break
-            }
-            Start-Sleep 1
-          }
-          Check $pressed 'it asks the person about the phone'
+          Check (Press 'Allow' 'allow') 'it asks the person about the phone'
           Check ($t.WaitForExit(120000) -and $t.ExitCode -eq 0) 'after Allow the phone gets the key, and Prowlarr answers it'
           Check (& $open) 'Prowlarr is open to the home now'
           Remove-Item Env:EBOOKSCOUT_ASK

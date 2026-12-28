@@ -60,6 +60,16 @@ Public Module Program
                 DebugLog.Hide(s.SrvPass) : DebugLog.Hide(s.OtherKey)
                 DebugLog.Write("app", $"EbookScout {Current} starts on {Runtime.InteropServices.RuntimeInformation.OSDescription}")
                 Ui.Greek = If(s.Language <> "", s.Language, CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) = "el"
+                If Not s.Agreed Then
+                    Using f As New LegalForm()
+                        If f.ShowDialog() <> DialogResult.OK Then Return
+                    End Using
+                    s.Agreed = True
+                    Try
+                        s.Save()
+                    Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException ' it is asked again next time
+                    End Try
+                End If
                 Using f As New MainForm(s)
                     Dim w = ThreadPool.RegisterWaitForSingleObject(ask, Sub(o As Object, late As Boolean)
                                                                             Try
@@ -181,6 +191,9 @@ Public Module Program
             End Using
             Using f As New ConnectForm("ebookscout://pair?example", "192.168.1.10:9997", Nothing)
                 f.Show() : Pump(300) : f.Demo() : Pump(200) : Snap(f, Path.Combine(dir, "connect-" & tag & ".png"))
+            End Using
+            Using f As New LegalForm()
+                f.Show() : Pump(300) : Snap(f, Path.Combine(dir, "legal-" & tag & ".png"))
             End Using
             Using f As New GuideForm(Sub() Return)
                 f.Show() : Pump(300) : Snap(f, Path.Combine(dir, "guide-" & tag & ".png"))

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- A text about lawful use and the responsibility of the user is shown once, before the app starts, on Windows and Android. It is in the README too.
+
 ## 1.2.0
 
 - **Results appear as soon as the first indexer answers**, on Windows and Android, for books and audiobooks. Before, the list stayed empty until the slowest one had answered. What you chose and where you scrolled to stay as more results come.

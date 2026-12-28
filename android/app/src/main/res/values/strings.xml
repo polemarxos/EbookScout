@@ -55,6 +55,13 @@
     <string name="l_el_maybe">Probably Greek</string>
     <string name="l_en_maybe">Probably English</string>
     <string name="no_greek">No Greek release was found on your indexers. These are most likely in another language.</string>
+    <string name="legal">Lawful use</string>
+    <string name="agree">I agree</string>
+    <string name="exit">Exit</string>
+    <string name="legal_1">EbookScout is only a program. It does not contain, host or distribute books, audiobooks, links or indexers.</string>
+    <string name="legal_2">It is meant for lawful use only: for works in the public domain, works with an open licence, or works that you have the right to download.</string>
+    <string name="legal_3">The user is responsible for what they search for, what they download and which indexers they add, and for following the laws of their country.</string>
+    <string name="legal_4">The program is provided as it is, without any warranty.</string>
     <string name="waiting_for">Waiting for: %1$s</string>
     <string name="not_working">Not working now: %1$s</string>
     <string name="looking">Searching your indexers…</string>

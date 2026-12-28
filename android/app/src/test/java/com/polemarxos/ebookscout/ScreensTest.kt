@@ -49,6 +49,9 @@ class ScreensTest {
         org.robolectric.Shadows.shadowOf(app.packageManager).setSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY, true)
         Downloads.service = false
         val m = AppModel(app); m.offline = true
+        // nothing before the person agreed to the text about lawful use
+        assertFalse(m.agreed); show(m); shot("legal"); rule.onNodeWithText(rule.activity.getString(R.string.legal)).assertIsDisplayed()
+        rule.onNodeWithText(rule.activity.getString(R.string.agree)).performClick(); rule.waitForIdle(); assertTrue(m.agreed); assertTrue(m.choices.agreed)
         var n = 0
         fun b(gt: String, ga: String, et: String, ea: String, y: Int): Book { n++; return Book("OL${n}W", if (el) gt else et, if (el) et else "", listOf(if (el) ga else ea), y, 0, 4.4 - n * 0.03) }
         val books = listOf(b("Δράκουλας", "Μπραμ Στόκερ", "Dracula", "Bram Stoker", 1897), b("Υπερηφάνεια και Προκατάληψη", "Τζέιν Όστεν", "Pride and Prejudice", "Jane Austen", 1813), b("Φρανκενστάιν", "Μαίρη Σέλεϊ", "Frankenstein", "Mary Shelley", 1818),
@@ -99,7 +102,7 @@ class ScreensTest {
 
     @Test fun greek() = all(true)
     @Test @Config(sdk = [35], qualifiers = "en-w411dp-h891dp-xhdpi") fun english() = all(false)
-    @Test @Config(sdk = [26], qualifiers = "el-w320dp-h568dp-xhdpi", fontScale = 1.3f) fun small() { val m = demo(true); tag = "small"; show(m); shot("books"); rule.activity.runOnUiThread { m.open(m.wall[0]) }; shot("book"); show(m, Page.MINE); shot("mine"); show(m, Page.CONNECT); shot("connect"); show(m, Page.SETTINGS); shot("settings"); Downloads.items.clear() }
+    @Test @Config(sdk = [26], qualifiers = "el-w320dp-h568dp-xhdpi", fontScale = 1.3f) fun small() { tag = "small"; val m = demo(true); show(m); shot("books"); rule.activity.runOnUiThread { m.open(m.wall[0]) }; shot("book"); show(m, Page.MINE); shot("mine"); show(m, Page.CONNECT); shot("connect"); show(m, Page.SETTINGS); shot("settings"); Downloads.items.clear() }
 
     /** What a person does: shelf, book, release, download button. */
     @Test fun aBookIsOpenedAndChosen() {

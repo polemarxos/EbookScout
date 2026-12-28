@@ -6,10 +6,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
@@ -65,6 +68,28 @@ enum class Page { BOOKS, MINE, CONNECT, NETWORK, SETTINGS }
 
 @Composable
 fun App(m: AppModel, pending: String? = null, toMine: Int = 0, first: Page = Page.BOOKS, setPending: (String?) -> Unit = {}) = MaterialTheme(colorScheme = scheme) {
+    if (m.agreed) Pages(m, pending, toMine, first, setPending) else LegalScreen(m)
+}
+
+/** What the app is for. Shown once, before anything starts. */
+@Composable
+private fun LegalScreen(m: AppModel) {
+    val activity = LocalActivity.current
+    Scaffold(bottomBar = {
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(20.dp, 12.dp), Arrangement.spacedBy(12.dp)) {
+            OutlinedButton({ activity?.finish() }, Modifier.weight(1f)) { Text(stringResource(R.string.exit)) }
+            Button({ m.agree() }, Modifier.weight(1f)) { Text(stringResource(R.string.agree)) }
+        }
+    }) { p ->
+        Column(Modifier.padding(p).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), Arrangement.spacedBy(16.dp)) {
+            Text(stringResource(R.string.legal), style = MaterialTheme.typography.headlineSmall)
+            for (t in listOf(R.string.legal_1, R.string.legal_2, R.string.legal_3, R.string.legal_4)) Text(stringResource(t))
+        }
+    }
+}
+
+@Composable
+private fun Pages(m: AppModel, pending: String?, toMine: Int, first: Page, setPending: (String?) -> Unit) {
     var tab by rememberSaveable { mutableStateOf(if (first == Page.MINE) first else Page.BOOKS) }
     var over by rememberSaveable { mutableStateOf(listOf(first).filter { it > Page.MINE }) }
     val go: (Page) -> Unit = { if (it > Page.MINE) over = over + it else { over = emptyList(); m.listening = null; m.close(); tab = it } }

@@ -55,6 +55,13 @@
     <string name="l_el_maybe">Μάλλον ελληνικά</string>
     <string name="l_en_maybe">Μάλλον αγγλικά</string>
     <string name="no_greek">Δεν βρέθηκε ελληνική έκδοση στους indexers σου. Αυτές είναι μάλλον σε άλλη γλώσσα.</string>
+    <string name="legal">Νόμιμη χρήση</string>
+    <string name="agree">Συμφωνώ</string>
+    <string name="exit">Έξοδος</string>
+    <string name="legal_1">Το EbookScout είναι μόνο πρόγραμμα. Δεν περιέχει, δεν φιλοξενεί και δεν διανέμει βιβλία, audiobooks, συνδέσμους ή indexers.</string>
+    <string name="legal_2">Προορίζεται μόνο για νόμιμη χρήση, δηλαδή για έργα ελεύθερα από δικαιώματα, με ανοιχτή άδεια ή που έχεις δικαίωμα να κατεβάσεις.</string>
+    <string name="legal_3">Ο χρήστης έχει την ευθύνη για το τι αναζητά, τι κατεβάζει και ποιους indexers προσθέτει, και για την τήρηση των νόμων της χώρας του.</string>
+    <string name="legal_4">Το πρόγραμμα δίνεται όπως είναι, χωρίς καμία εγγύηση.</string>
     <string name="waiting_for">Αναμονή για: %1$s</string>
     <string name="not_working">Δεν λειτουργούν τώρα: %1$s</string>
     <string name="looking">Αναζήτηση στους indexers σου…</string>

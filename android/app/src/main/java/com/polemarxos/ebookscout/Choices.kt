@@ -17,6 +17,8 @@ class Choices(c: Context) {
     var autoUpdate: Boolean get() = p.getBoolean("autoUpdate", true); set(v) = p.edit().putBoolean("autoUpdate", v).apply()
     var debug: Boolean get() = p.getBoolean("debug", true); set(v) = p.edit().putBoolean("debug", v).apply()
     var noticeSeen: Boolean get() = p.getBoolean("notice", false); set(v) = p.edit().putBoolean("notice", v).apply()
+    /** The person agreed to the text about lawful use. */
+    var agreed: Boolean get() = p.getBoolean("agreed", false); set(v) = p.edit().putBoolean("agreed", v).apply()
     val wish: Wish get() = Wish(language, format)
 }
 
